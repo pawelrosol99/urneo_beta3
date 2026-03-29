@@ -1,0 +1,7 @@
+---
+description: 
+alwaysApply: true
+---
+
+# Easy Backup AI Integration
+Zawsze gdy dokonasz jakiejkolwiek zmiany w kodzie, na samym końcu swojej pracy dodaj krótki, jednozdaniowy opis co zmieniłeś, dołączając numer kolejny, datę i godzinę (np. "1. 2023-10-25 15:30 - Dodano autoryzację JWT") na koniec pliku `.easy_backup/ai_changes.md`.

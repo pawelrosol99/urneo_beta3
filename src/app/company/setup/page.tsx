@@ -1,0 +1,76 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Building2 } from 'lucide-react';
+import { Input } from '@/components/ui/Input';
+import { Button } from '@/components/ui/Button';
+import { useAuth } from '@/contexts/AuthContext';
+import { createCompanyAction } from '@/modules/companies/companies.actions';
+
+export default function CompanySetupPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { refresh } = useAuth();
+  const [form, setForm] = useState({ nip: '', name: '', street: '', city: '', email: '', phone: '' });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const subscription = useMemo(() => {
+    const s = searchParams.get('subscription');
+    if (s === 'KREMATORIUM') return 'KREMATORIUM';
+    return 'FIRMA';
+  }, [searchParams]);
+
+  function set(key: string) {
+    return (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await createCompanyAction({ ...form, subscription });
+      await refresh();
+      router.push('/company/panel');
+    } catch (err) {
+      const error = err as Error;
+      setError(error.message || 'Błąd połączenia z serwerem');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="max-w-xl mx-auto">
+      <div className="flex items-center gap-3 mb-8">
+        <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center">
+          <Building2 className="w-5 h-5 text-primary" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Nowa firma</h1>
+          <p className="text-muted-foreground text-sm">Uzupełnij dane swojej firmy</p>
+        </div>
+      </div>
+
+      <div className="bg-card rounded-2xl shadow-sm p-8">
+        {error && (
+          <div className="mb-4 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm">{error}</div>
+        )}
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <Input label="NIP" placeholder="0000000000" value={form.nip} onChange={set('nip')} required />
+          <Input label="Nazwa firmy" placeholder="Moja Firma Sp. z o.o." value={form.name} onChange={set('name')} required />
+          <Input label="Ulica" placeholder="ul. Przykładowa 1" value={form.street} onChange={set('street')} required />
+          <Input label="Miasto" placeholder="Warszawa" value={form.city} onChange={set('city')} required />
+          <Input label="E-mail firmowy" type="email" placeholder="kontakt@firma.pl" value={form.email} onChange={set('email')} required />
+          <Input label="Nr telefonu firmowego" type="tel" placeholder="+48 22 123 456" value={form.phone} onChange={set('phone')} required />
+          <div className="flex gap-3 pt-2">
+            <Button type="submit" loading={loading} size="lg" fullWidth>Utwórz firmę</Button>
+            <Button type="button" variant="ghost" size="lg" onClick={() => router.back()}>Anuluj</Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
