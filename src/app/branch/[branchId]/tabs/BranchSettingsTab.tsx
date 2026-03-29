@@ -59,20 +59,19 @@ const ShiftSchemesSettings = dynamic(
   () => import('@/components/settings/ShiftSchemesSettings').then((m) => ({ default: m.ShiftSchemesSettings })),
   { loading: TabPanelLoading }
 );
-const CrematoriumSettingsSubView = dynamic(
-  () => import('@/components/cremations/CrematoriumSettingsSubView').then((m) => ({ default: m.CrematoriumSettingsSubView })),
-  { loading: TabPanelLoading }
+const CrematoriumSettingsSubView = dynamic<any>(
+  () => import('@/components/cremations/CrematoriumSettingsSubView').then(m => m.CrematoriumSettingsSubView),
+  { loading: () => <div className="h-40 w-full animate-pulse bg-muted rounded-3xl" /> }
 );
 
 /** Poziom 1: Ustawienia oddziału | Dokumenty | Motywy */
-type PrimarySettingsTab = 'unit' | 'documents' | 'themes';
+type PrimarySettingsTab = 'unit' | 'partners' | 'documents' | 'themes';
 
 /** Poziom 2 (tylko pod „Ustawienia oddziału”) */
 type UnitSubTab =
   | 'branch_data'
   | 'categories'
   | 'supplements'
-  | 'partners'
   | 'fleet'
   | 'checklists'
   | 'other'
@@ -107,6 +106,7 @@ export function BranchSettingsTab({
 
   const primaryTabs: { id: PrimarySettingsTab; label: string; icon: React.ReactNode }[] = [
     { id: 'unit', label: 'Ustawienia oddziału', icon: <Building2 className="w-3.5 h-3.5" /> },
+    { id: 'partners', label: 'Firmy współpracujące', icon: <Building2 className="w-3.5 h-3.5" /> },
     { id: 'documents', label: 'Dokumenty', icon: <FileText className="w-3.5 h-3.5" /> },
     ...(showThemes ? [{ id: 'themes' as PrimarySettingsTab, label: 'Motywy', icon: <Palette className="w-3.5 h-3.5" /> }] : []),
   ];
@@ -115,7 +115,6 @@ export function BranchSettingsTab({
     { id: 'branch_data', label: 'Dane oddziału', icon: <Contact className="w-3.5 h-3.5" /> },
     { id: 'categories', label: 'Magazyn i kategorie', icon: <Tag className="w-3.5 h-3.5" /> },
     { id: 'supplements', label: 'Dodatki płacowe', icon: <Banknote className="w-3.5 h-3.5" /> },
-    { id: 'partners', label: 'Firmy współpracujące', icon: <Building2 className="w-3.5 h-3.5" /> },
     { id: 'fleet', label: 'Flota', icon: <Car className="w-3.5 h-3.5" /> },
     { id: 'checklists', label: 'Check lista', icon: <ClipboardList className="w-3.5 h-3.5" /> },
     { id: 'other', label: 'Inne', icon: <MoreHorizontal className="w-3.5 h-3.5" /> },
@@ -189,7 +188,7 @@ export function BranchSettingsTab({
         {primaryTab === 'unit' && unitSubTab === 'supplements' && (
           <PaySupplementsSettings branchId={branchId} companyId={branch.company_id} isAdmin={isAdmin} />
         )}
-        {primaryTab === 'unit' && unitSubTab === 'partners' && (
+        {primaryTab === 'partners' && (
           <PartnerCompaniesSettings branchId={branchId} companyId={branch.company_id} isAdmin={isAdmin} />
         )}
         {primaryTab === 'unit' && unitSubTab === 'fleet' && (

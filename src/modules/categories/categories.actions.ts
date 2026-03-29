@@ -74,7 +74,7 @@ export async function deleteCategoryAction(id: string) {
   if (error) throw new Error(error.message);
 }
 
-export async function addCategoryGroupAction(data: { name: string; is_products_type: boolean }) {
+export async function addCategoryGroupAction(data: { name: string; is_products_type: boolean; type?: 'PRODUCT' | 'SERVICE' }) {
   const authUser = await requireAuth();
   if (authUser.global_role !== 'SUPERADMIN') throw new Error('Tylko SUPERADMIN może dodawać grupy kategorii');
   
@@ -82,7 +82,11 @@ export async function addCategoryGroupAction(data: { name: string; is_products_t
 
   const { data: inserted, error } = await supabase
     .from('category_groups')
-    .insert({ name: data.name.trim(), is_products_type: data.is_products_type })
+    .insert({ 
+      name: data.name.trim(), 
+      is_products_type: data.is_products_type,
+      type: data.type || 'PRODUCT'
+    })
     .select()
     .single();
 

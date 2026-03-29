@@ -4,6 +4,7 @@ import { requireAuth } from '@/modules/auth/auth.service';
 import { supabase } from '@/lib/supabase';
 import { generateCompanyNumber, generateBranchNumber } from '@/lib/numbers';
 import type { SubscriptionType, CompanyRole } from '@/types';
+import { revalidatePath } from 'next/cache';
 
 export async function createCompanyAction(data: {
   nip: string;
@@ -204,5 +205,6 @@ export async function updateCompanyUserRoleAction(companyId: string, roleId: str
     .single();
 
   if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
   return data;
 }

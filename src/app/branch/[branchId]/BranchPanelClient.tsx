@@ -41,15 +41,13 @@ const CremationsView = dynamic(
 );
 type Tab = 'dashboard' | 'warehouse' | 'shops' | 'orders' | 'employees' | 'funerals' | 'cremations' | 'payroll' | 'settings';
 
-export function BranchPanelClient({ branchId }: { branchId: string }) {
+export function BranchPanelClient({ branchId, initialData }: { branchId: string, initialData: { branch: Branch, shops: Shop[] } }) {
   const { user } = useAuth();
   const { settings: bootstrapSettings } = useAppBootstrap();
   const searchParams = useSearchParams();
   const activeTab = (searchParams.get('tab') as Tab) || 'dashboard';
 
-  const [branch, setBranch] = useState<Branch | null>(null);
-  const [shops, setShops] = useState<Shop[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { branch, shops } = initialData;
 
   const appSettings = { theme_control: bootstrapSettings.theme_control };
 
@@ -61,28 +59,7 @@ export function BranchPanelClient({ branchId }: { branchId: string }) {
   const isAdmin = role?.role === 'ADMIN' || isCompanyAdmin;
   const canSeeEmployees = role?.role === 'ADMIN' || companyRole === 'ADMIN';
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await getBranchAction(branchId);
-      setBranch(data.branch);
-      setShops(data.shops);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [branchId]);
 
-  useEffect(() => { load(); }, [load]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
 
   if (!branch) return <div className="text-center py-20 text-muted-foreground">Oddział nie znaleziony</div>;
 
@@ -126,7 +103,7 @@ export function BranchPanelClient({ branchId }: { branchId: string }) {
           branchId={branchId}
           isAdmin={isAdmin}
           themeControl={appSettings.theme_control}
-          onBranchUpdated={load}
+          onBranchUpdated={() => {}}
         />
       )}
     </div>

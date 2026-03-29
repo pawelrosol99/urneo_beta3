@@ -31,7 +31,7 @@ import {
   deleteGroupAction
 } from '@/modules/cremations/cremations.actions';
 
-interface CrematoriumSettingsSubViewProps {
+export interface CrematoriumSettingsSubViewProps {
   branchId: string;
 }
 
@@ -289,113 +289,99 @@ export function CrematoriumSettingsSubView({ branchId }: CrematoriumSettingsSubV
             <p className="text-xs text-muted-foreground/60 mt-1">Użyj pola powyżej, aby stworzyć pierwszą grupę (np. "Urny")</p>
           </div>
         ) : (
-          <div className="space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-6">
             {groups.map(group => {
               const groupOptions = options.filter(o => o.group_id === group.id);
               
               return (
-                <Card key={group.id} className="p-0 border-border/50 overflow-hidden bg-card">
-                  <div className="bg-muted/30 p-4 border-b border-border/50 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-2 h-6 bg-primary rounded-full" />
-                      <h4 className="font-bold text-sm uppercase tracking-wider">{group.name}</h4>
-                      <Badge variant="gray" className="text-[10px] font-bold">{groupOptions.length} opcji</Badge>
+                <Card key={group.id} className="p-0 border-border/50 overflow-hidden bg-card flex flex-col h-full">
+                  <div className="bg-muted/30 p-4 border-b border-border/50 flex items-center justify-between shrink-0">
+                    <div className="flex items-center gap-2">
+                      <div className="w-1.5 h-4 bg-primary rounded-full" />
+                      <h4 className="font-bold text-xs uppercase tracking-tight truncate max-w-[120px]">{group.name}</h4>
+                      <Badge variant="gray" className="text-[9px] font-bold px-1 h-4">{groupOptions.length}</Badge>
                     </div>
-                    <Button variant="ghost" size="icon" onClick={() => handleDeleteGroup(group.id)} className="h-8 w-8 text-destructive hover:bg-destructive/10">
-                      <Trash2 className="w-4 h-4" />
+                    <Button variant="ghost" size="icon" onClick={() => handleDeleteGroup(group.id)} className="h-7 w-7 text-destructive hover:bg-destructive/10 rounded-lg">
+                      <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </div>
 
-                  <div className="p-5">
-                    <div className="space-y-3 mb-6">
-                      {groupOptions.map(opt => (
-                        <div key={opt.id} className="flex items-center justify-between p-3 rounded-2xl bg-muted/20 border border-border/30 hover:bg-muted/40 transition-colors group">
-                          <div className="flex items-center gap-4">
-                            <div 
-                              className="w-10 h-10 rounded-xl flex items-center justify-center relative shadow-sm"
-                              style={{ backgroundColor: opt.color || '#e2e8f0' }}
-                            >
-                              <Palette className="w-5 h-5 text-white drop-shadow-sm" />
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="font-bold text-sm">{opt.name}</span>
-                                {opt.is_default && (
-                                  <Badge variant="success" className="text-[9px] px-1 h-4">Domyślna</Badge>
-                                )}
+                  <div className="p-4 flex-1 flex flex-col gap-3">
+                    <div className="space-y-2 flex-1 overflow-y-auto max-h-[400px] pr-1 custom-scrollbar">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {groupOptions.map(opt => (
+                          <div key={opt.id} className="flex flex-col p-2.5 rounded-xl bg-muted/20 border border-border/30 hover:bg-muted/30 transition-colors group/opt relative">
+                            <div className="flex items-center gap-2 mb-2">
+                              <div 
+                                className="w-6 h-6 rounded-lg flex items-center justify-center shadow-sm shrink-0"
+                                style={{ backgroundColor: opt.color || '#e2e8f0' }}
+                              >
+                                <Palette className="w-3 h-3 text-white drop-shadow-sm" />
                               </div>
+                              <span className="font-bold text-[10px] truncate leading-tight">{opt.name}</span>
+                            </div>
+
+                            <div className="flex items-center justify-between mt-auto pt-1 border-t border-border/10">
+                              <button 
+                                onClick={() => handleToggleDefault(opt)}
+                                className={`flex items-center gap-1 text-[9px] font-bold transition-all ${opt.is_default ? 'text-primary' : 'text-muted-foreground hover:text-primary'}`}
+                              >
+                                {opt.is_default ? <CheckCircle2 className="w-3 h-3" /> : <Circle className="w-3 h-3" />}
+                                {opt.is_default ? 'DOMYŚLNA' : 'USTAW'}
+                              </button>
+                              <Button variant="ghost" size="icon" onClick={() => handleDeleteOption(opt.id)} className="h-6 w-6 text-destructive opacity-0 group-hover/opt:opacity-100 transition-opacity rounded-lg">
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
                             </div>
                           </div>
-
-                          <div className="flex items-center gap-2">
-                            <Button 
-                              variant="ghost" 
-                              size="sm" 
-                              onClick={() => handleToggleDefault(opt)}
-                              className={`gap-2 h-8 rounded-lg ${opt.is_default ? 'text-primary' : 'text-muted-foreground'}`}
-                            >
-                              {opt.is_default ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
-                              <span className="text-[10px] font-bold uppercase">Domyślna</span>
-                            </Button>
-                            <Button variant="ghost" size="icon" onClick={() => handleDeleteOption(opt.id)} className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity">
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
 
-                    {addingOptionToGroup === group.id ? (
-                      <div className="p-5 rounded-3xl bg-primary/5 border-2 border-primary/20 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
-                        <div className="grid grid-cols-1 gap-4">
-                          <div className="space-y-4">
-                            <div>
-                              <label className={labelClass}>Nazwa opcji</label>
+                    <div className="pt-2 shrink-0">
+                      {addingOptionToGroup === group.id ? (
+                        <div className="p-3 rounded-2xl bg-primary/5 border border-primary/20 space-y-3 animate-in fade-in slide-in-from-top-1 duration-200">
+                          <div className="space-y-2">
+                            <input 
+                              className={`${inputClass} h-9 text-xs`} 
+                              placeholder="Nazwa opcji..." 
+                              autoFocus
+                              value={newOptName}
+                              onChange={e => setNewOptName(e.target.value)}
+                            />
+                            <div className="flex items-center gap-2">
                               <input 
-                                className={inputClass} 
-                                placeholder="np. Urna Ceramiczna Klasyczna" 
-                                value={newOptName}
-                                onChange={e => setNewOptName(e.target.value)}
+                                type="color" 
+                                className="w-8 h-8 rounded-lg border-none p-0 cursor-pointer overflow-hidden shadow-sm shrink-0" 
+                                value={newOptColor}
+                                onChange={e => setNewOptColor(e.target.value)}
                               />
+                              <span className="text-[10px] font-mono text-muted-foreground uppercase">{newOptColor}</span>
                             </div>
                           </div>
-                          <div className="space-y-4">
-                            <div>
-                              <label className={labelClass}>Kolor w harmonogramie</label>
-                              <div className="flex gap-2 items-center">
-                                <input 
-                                  type="color" 
-                                  className="w-12 h-12 rounded-2xl border-none p-0 cursor-pointer overflow-hidden shadow-sm" 
-                                  value={newOptColor}
-                                  onChange={e => setNewOptColor(e.target.value)}
-                                />
-                                <div className="space-y-0.5">
-                                  <span className="text-sm font-mono text-muted-foreground uppercase block leading-none">{newOptColor}</span>
-                                  <span className="text-[10px] text-muted-foreground italic">Kliknij, aby zmienić</span>
-                                </div>
-                              </div>
-                            </div>
+                          <div className="flex gap-1.5">
+                            <Button size="sm" onClick={() => handleAddOption(group.id)} className="flex-1 h-8 text-[10px] rounded-lg">
+                              Zapisz
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => setAddingOptionToGroup(null)} className="h-8 text-[10px] rounded-lg">
+                              Anuluj
+                            </Button>
                           </div>
                         </div>
-                        <div className="flex gap-2 pt-2">
-                          <Button size="sm" onClick={() => handleAddOption(group.id)} className="flex-1 h-11 rounded-xl">
-                            Dodaj do grupy {group.name}
-                          </Button>
-                          <Button variant="ghost" size="sm" onClick={() => setAddingOptionToGroup(null)} className="px-6 h-11 rounded-xl">
-                            Anuluj
-                          </Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <Button 
-                        variant="ghost" 
-                        size="sm" 
-                        onClick={() => setAddingOptionToGroup(group.id)}
-                        className="w-full h-12 rounded-2xl border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 text-muted-foreground hover:text-primary gap-2 transition-all"
-                      >
-                        <Plus className="w-4 h-4" /> Dodaj nową opcję do tej grupy
-                      </Button>
-                    )}
+                      ) : (
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => {
+                            setAddingOptionToGroup(group.id);
+                            setNewOptName('');
+                          }}
+                          className="w-full h-9 rounded-xl border border-dashed border-border hover:border-primary/50 hover:bg-primary/5 text-[10px] text-muted-foreground hover:text-primary gap-1.5 transition-all"
+                        >
+                          <Plus className="w-3 h-3" /> Nowa opcja
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </Card>
               );

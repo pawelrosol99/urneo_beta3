@@ -8,13 +8,14 @@ interface CardProps {
   padding?: 'none' | 'sm' | 'md' | 'lg';
   highlighted?: boolean;   // left accent border
   noBorder?: boolean;
+  glass?: boolean;
 }
 
 const paddingClasses = {
   none: '',
-  sm: 'p-4',
-  md: 'p-5',
-  lg: 'p-6',
+  sm: 'p-3',
+  md: 'p-4 sm:p-5',
+  lg: 'p-5 sm:p-7',
 };
 
 export function Card({
@@ -25,23 +26,25 @@ export function Card({
   padding = 'md',
   highlighted = false,
   noBorder = false,
+  glass = false,
 }: CardProps) {
   return (
     <div
       className={[
-        'rounded-2xl transition-all duration-150',
-        inverse
-          ? 'bg-surface-inverse text-background'
-          : 'bg-card text-card-foreground',
-        !noBorder && !inverse ? 'border border-border' : '',
+        'rounded-2xl transition-all duration-300',
+        glass 
+          ? 'glass-card' 
+          : inverse
+            ? 'bg-surface-inverse text-background shadow-lg'
+            : 'bg-card text-card-foreground shadow-card',
+        !noBorder && !inverse && !glass ? 'border border-border/60' : '',
         highlighted ? 'border-l-4 border-l-primary' : '',
         paddingClasses[padding],
-        onClick ? 'cursor-pointer hover:shadow-md active:scale-[0.99]' : '',
+        onClick ? 'cursor-pointer hover:shadow-md hover:border-border active:scale-[0.99] glass-card-hover' : '',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
-      style={{ boxShadow: 'var(--shadow-card)' }}
       onClick={onClick}
     >
       {children}

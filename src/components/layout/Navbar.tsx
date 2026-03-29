@@ -167,8 +167,8 @@ function BranchSubNav() {
   const showBranchTabs = branchId != null;
 
   return (
-    <div className="border-t border-border/60 bg-card/50">
-      <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 py-0.5">
+    <div className="border-t border-border/40 bg-card/60 backdrop-blur-md">
+      <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 py-0">
         {showBranchTabs && (
           <div className="flex gap-0">
             {items.map(({ tab, label, icon }) => (
@@ -176,10 +176,10 @@ function BranchSubNav() {
                 key={tab}
                 href={`/branch/${branchId}?tab=${tab}`}
                 className={[
-                  'flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium border-b-2 -mb-px transition-all',
+                  'flex items-center gap-1.5 px-3 py-3 text-xs font-semibold border-b-2 -mb-px transition-all duration-300',
                   isOnBranchPage && activeTab === tab
                     ? 'border-primary text-primary'
-                    : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
+                    : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border/60',
                 ].join(' ')}
               >
                 {icon}
@@ -226,17 +226,17 @@ function ShopSubNav() {
   ];
 
   return (
-    <div className="border-t border-border/60 bg-card/50">
-      <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 flex gap-0">
+    <div className="border-t border-border/40 bg-card/60 backdrop-blur-md">
+      <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 flex gap-0 h-10">
         {items.map(({ tab, label, icon }) => (
           <Link
             key={tab}
             href={`/shop/${shopId}?tab=${tab}`}
             className={[
-              'flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium border-b-2 -mb-px transition-all',
+              'flex items-center gap-1.5 px-3 h-full text-xs font-semibold border-b-2 -mb-px transition-all duration-300',
               activeTab === tab
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
+                ? 'border-primary text-primary bg-primary/5'
+                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border/60',
             ].join(' ')}
           >
             {icon}

@@ -146,6 +146,8 @@ interface SingleForm {
   category_group_id: string;
   category_id: string;
   subcategory_id: string;
+  unit: string;
+  is_service: boolean;
 }
 
 interface ProductRow {
@@ -160,6 +162,8 @@ interface ProductRow {
   category_group_id: string;
   category_id: string;
   subcategory_id: string;
+  unit: string;
+  is_service: boolean;
   error?: string;
   saving?: boolean;
   saved?: boolean;
@@ -178,6 +182,8 @@ function makeRow(file: File): ProductRow {
     category_group_id: '',
     category_id: '',
     subcategory_id: '',
+    unit: 'Sztuka',
+    is_service: false,
   };
 }
 
@@ -192,6 +198,8 @@ const EMPTY_SINGLE: SingleForm = {
   category_group_id: '',
   category_id: '',
   subcategory_id: '',
+  unit: 'Sztuka',
+  is_service: false,
 };
 
 export function AddProductForm({ onAdded, onCancel, shopId, branchId, companyId, isShop }: AddProductFormProps) {
@@ -210,10 +218,13 @@ export function AddProductForm({ onAdded, onCancel, shopId, branchId, companyId,
     category_group_id: '',
     category_id: '',
     subcategory_id: '',
+    unit: '',
   });
 
   const singlePhotoRef = useRef<HTMLInputElement>(null);
   const multiFileRef = useRef<HTMLInputElement>(null);
+
+  const isService = groups.find(g => g.id === single.category_group_id)?.type === 'SERVICE';
 
   useEffect(() => {
     getCategoriesDataAction(isShop ? undefined : companyId ?? undefined)
@@ -282,6 +293,7 @@ export function AddProductForm({ onAdded, onCancel, shopId, branchId, companyId,
         }
         if (bulk.category_id) { patch.category_id = bulk.category_id; patch.subcategory_id = ''; }
         if (bulk.subcategory_id) patch.subcategory_id = bulk.subcategory_id;
+        if (bulk.unit) patch.unit = bulk.unit;
         return { ...row, ...patch };
       })
     );
@@ -318,6 +330,8 @@ export function AddProductForm({ onAdded, onCancel, shopId, branchId, companyId,
         photo_url: photo_url || undefined,
         created_by_shop_id: shopId,
         created_by_branch_id: branchId,
+        unit: single.unit,
+        is_service: single.is_service,
       });
       toast.success('Produkt został dodany');
       onAdded();
@@ -361,6 +375,8 @@ export function AddProductForm({ onAdded, onCancel, shopId, branchId, companyId,
           photo_url: photo_url || undefined,
           created_by_shop_id: shopId,
           created_by_branch_id: branchId,
+          unit: row.unit,
+          is_service: row.is_service,
         });
         updateRow(row.localId, { saved: true, saving: false });
         ok++;
@@ -447,72 +463,111 @@ export function AddProductForm({ onAdded, onCancel, shopId, branchId, companyId,
                 />
               </div>
 
-              {/* Fields */}
-              <div className="flex-1 flex flex-col gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1">Nazwa produktu *</label>
-                  <input
-                    value={single.name}
-                    onChange={(e) => setSingleField('name', e.target.value)}
-                    required
-                    placeholder="Wpisz nazwę produktu"
-                    className={inputCls}
+                <div className="flex-1 flex flex-col gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-foreground mb-1">
+                      {isService ? 'Nazwa usługi *' : 'Nazwa produktu *'}
+                    </label>
+                    <input
+                      value={single.name}
+                      onChange={(e) => setSingleField('name', e.target.value)}
+                      required
+                      placeholder={isService ? 'Wpisz nazwę usługi' : 'Wpisz nazwę produktu'}
+                      className={inputCls}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-3">
+                    {!isService ? (
+                      <>
+                        <div>
+                          <label className="block text-sm font-medium text-foreground mb-1">Wymiary</label>
+                          <input
+                            value={single.dimensions}
+                            onChange={(e) => setSingleField('dimensions', e.target.value)}
+                            placeholder="np. 10×20×5 cm"
+                            className={inputCls}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-foreground mb-1">C. zakupu (zł) *</label>
+                          <input
+                            type="number" step="0.01" min="0"
+                            value={single.purchase_price}
+                            onChange={(e) => setSingleField('purchase_price', e.target.value)}
+                            required placeholder="0.00"
+                            className={inputCls}
+                          />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="col-span-2">
+                        <label className="block text-sm font-medium text-foreground mb-1">Jednostka *</label>
+                        <div className="flex gap-2">
+                          {['Godzina', 'Doba', 'Kilometr', 'Sztuka'].map((u) => (
+                            <button
+                              key={u}
+                              type="button"
+                              onClick={() => setSingleField('unit', u)}
+                              className={`flex-1 py-2 text-xs font-semibold rounded-xl border transition-all ${
+                                single.unit === u 
+                                  ? 'bg-primary/10 border-primary shadow-sm shadow-primary/10' 
+                                  : 'border-border bg-muted/5 text-muted-foreground hover:bg-muted'
+                              }`}
+                            >
+                              {u}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    
+                    <div>
+                      <label className="block text-sm font-medium text-foreground mb-1">C. sprzedaży (zł) *</label>
+                      <input
+                        type="number" step="0.01" min="0"
+                        value={single.sale_price}
+                        onChange={(e) => setSingleField('sale_price', e.target.value)}
+                        required placeholder="0.00"
+                        className={inputCls}
+                      />
+                    </div>
+                    
+                    {!isService && (
+                      <div>
+                        <label className="block text-sm font-medium text-foreground mb-1">Ilość (szt.)</label>
+                        <input
+                          type="number" min="0"
+                          value={single.initial_quantity}
+                          onChange={(e) => setSingleField('initial_quantity', e.target.value)}
+                          className={inputCls}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <CategoryPicker
+                    groups={groups}
+                    categories={categories}
+                    groupId={single.category_group_id}
+                    categoryId={single.category_id}
+                    subcategoryId={single.subcategory_id}
+                    onGroupChange={(id) => {
+                      const chosen = groups.find(g => g.id === id);
+                      setSingle((f) => ({ 
+                        ...f, 
+                        category_group_id: id, 
+                        category_id: '', 
+                        subcategory_id: '',
+                        is_service: chosen?.type === 'SERVICE',
+                        unit: chosen?.type === 'SERVICE' ? 'Godzina' : 'Sztuka'
+                      }));
+                    }}
+                    onCategoryChange={(id) => setSingle((f) => ({ ...f, category_id: id, subcategory_id: '' }))}
+                    onSubcategoryChange={(id) => setSingleField('subcategory_id', id)}
+                    isShop={isShop}
                   />
                 </div>
-
-                <div className="grid grid-cols-4 gap-3">
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-1">Wymiary</label>
-                    <input
-                      value={single.dimensions}
-                      onChange={(e) => setSingleField('dimensions', e.target.value)}
-                      placeholder="np. 10×20×5 cm"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-1">C. zakupu (zł) *</label>
-                    <input
-                      type="number" step="0.01" min="0"
-                      value={single.purchase_price}
-                      onChange={(e) => setSingleField('purchase_price', e.target.value)}
-                      required placeholder="0.00"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-1">C. sprzedaży (zł) *</label>
-                    <input
-                      type="number" step="0.01" min="0"
-                      value={single.sale_price}
-                      onChange={(e) => setSingleField('sale_price', e.target.value)}
-                      required placeholder="0.00"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-foreground mb-1">Ilość (szt.)</label>
-                    <input
-                      type="number" min="0"
-                      value={single.initial_quantity}
-                      onChange={(e) => setSingleField('initial_quantity', e.target.value)}
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-
-                <CategoryPicker
-                  groups={groups}
-                  categories={categories}
-                  groupId={single.category_group_id}
-                  categoryId={single.category_id}
-                  subcategoryId={single.subcategory_id}
-                  onGroupChange={(id) => setSingle((f) => ({ ...f, category_group_id: id, category_id: '', subcategory_id: '' }))}
-                  onCategoryChange={(id) => setSingle((f) => ({ ...f, category_id: id, subcategory_id: '' }))}
-                  onSubcategoryChange={(id) => setSingleField('subcategory_id', id)}
-                  isShop={isShop}
-                />
-              </div>
             </div>
 
             <div className="flex gap-3 pt-2 border-t border-border">
@@ -686,7 +741,16 @@ export function AddProductForm({ onAdded, onCancel, shopId, branchId, companyId,
                               groupId={row.category_group_id}
                               categoryId={row.category_id}
                               subcategoryId={row.subcategory_id}
-                              onGroupChange={(id) => updateRow(row.localId, { category_group_id: id, category_id: '', subcategory_id: '' })}
+                              onGroupChange={(id) => {
+                                const chosen = groups.find(g => g.id === id);
+                                updateRow(row.localId, { 
+                                  category_group_id: id, 
+                                  category_id: '', 
+                                  subcategory_id: '',
+                                  is_service: chosen?.type === 'SERVICE',
+                                  unit: chosen?.type === 'SERVICE' ? 'Godzina' : 'Sztuka'
+                                });
+                              }}
                               onCategoryChange={(id) => updateRow(row.localId, { category_id: id, subcategory_id: '' })}
                               onSubcategoryChange={(id) => updateRow(row.localId, { subcategory_id: id })}
                               isShop={isShop}

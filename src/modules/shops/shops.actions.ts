@@ -4,6 +4,7 @@ import { requireAuth } from '@/modules/auth/auth.service';
 import { supabase } from '@/lib/supabase';
 import { generateShopNumber } from '@/lib/numbers';
 import type { ShopRole } from '@/types';
+import { revalidatePath } from 'next/cache';
 
 export async function createShopAction(data: {
   nip: string;
@@ -47,6 +48,7 @@ export async function createShopAction(data: {
 
   if (roleError) throw new Error(roleError.message);
 
+  revalidatePath('/', 'layout');
   return shop;
 }
 
@@ -109,6 +111,7 @@ export async function updateShopUserRoleAction(shop_id: string, user_id: string,
   }
 
   if (result.error) throw new Error(result.error.message);
+  revalidatePath('/', 'layout');
   return result.data;
 }
 
@@ -133,5 +136,6 @@ export async function updateShopBillingCycleDayAction(shopId: string, day: numbe
     .eq('id', shopId);
 
   if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
   return { ok: true };
 }

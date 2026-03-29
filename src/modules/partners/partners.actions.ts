@@ -29,6 +29,7 @@ export interface PartnerCompany {
   notes: string | null;
   tags: { tag: PartnerTag }[];
   drivers?: PartnerDriver[];
+  is_urneo_user?: boolean;
 }
 
 // ── Tagi ─────────────────────────────────────────
@@ -93,7 +94,28 @@ export async function getPartnerCompaniesAction(branchId: string): Promise<Partn
     .order('name');
 
   if (error) throw new Error(error.message);
-  return data ?? [];
+  const companies = data ?? [];
+
+  // Check which companies are Urneo users by NIP
+  const nips = companies.map(c => c.nip).filter(Boolean) as string[];
+  if (nips.length > 0) {
+    const [branchesRes, shopsRes] = await Promise.all([
+      supabase.from('branches').select('nip').in('nip', nips),
+      supabase.from('shops').select('nip').in('nip', nips)
+    ]);
+
+    const ourNips = new Set([
+      ...(branchesRes.data?.map(b => b.nip) ?? []),
+      ...(shopsRes.data?.map(s => s.nip) ?? [])
+    ]);
+
+    return companies.map(c => ({
+      ...c,
+      is_urneo_user: c.nip ? ourNips.has(c.nip) : false
+    }));
+  }
+
+  return companies;
 }
 
 export async function getPartnerCompaniesPagedAction(options: {
@@ -113,35 +135,51 @@ export async function getPartnerCompaniesPagedAction(options: {
   let filteredCompanyIds: string[] | null = null;
 
   if (options.tagId) {
-    const tagRes = await supabase
+    const { data: tagLinks } = await supabase
       .from('partner_company_tags')
       .select('partner_company_id')
       .eq('tag_id', options.tagId);
-    if (tagRes.error) throw new Error(tagRes.error.message);
-    filteredCompanyIds = (tagRes.data ?? []).map((r: { partner_company_id: string }) => r.partner_company_id);
-    if (filteredCompanyIds.length === 0) {
-      return { data: [], total: 0, page, pageSize };
-    }
+    filteredCompanyIds = tagLinks?.map((l) => l.partner_company_id) ?? [];
   }
 
   let query = supabase
     .from('partner_companies')
     .select('*, tags:partner_company_tags(tag:partner_tags(*))', { count: 'exact' })
-    .eq('branch_id', options.branchId)
+    .eq('branch_id', options.branchId);
+
+  if (search) query = query.ilike('name', `%${search}%`);
+  if (options.city) query = query.eq('city', options.city);
+  if (filteredCompanyIds) query = query.in('id', filteredCompanyIds);
+  
+  const { data, count, error } = await query
     .order('name')
     .range(from, to);
 
-  if (options.city) query = query.eq('city', options.city);
-  if (filteredCompanyIds) query = query.in('id', filteredCompanyIds);
-  if (search) {
-    const escaped = search.replace(/[%_]/g, '\\$&');
-    query = query.or(`name.ilike.%${escaped}%,nip.ilike.%${escaped}%`);
+  if (error) throw new Error(error.message);
+  const companies = (data ?? []) as any[];
+
+  // Check which companies are Urneo users by NIP
+  const nips = companies.map(c => c.nip).filter(Boolean) as string[];
+  if (nips.length > 0) {
+    const [branchesRes, shopsRes] = await Promise.all([
+      supabase.from('branches').select('nip').in('nip', nips),
+      supabase.from('shops').select('nip').in('nip', nips)
+    ]);
+    const ourNips = new Set([
+      ...(branchesRes.data?.map(b => b.nip) ?? []),
+      ...(shopsRes.data?.map(s => s.nip) ?? [])
+    ]);
+    companies.forEach(c => {
+      c.is_urneo_user = c.nip ? ourNips.has(c.nip) : false;
+    });
   }
 
-  const { data, error, count } = await query;
-  if (error) throw new Error(error.message);
-
-  return { data: (data ?? []) as PartnerCompany[], total: count ?? 0, page, pageSize };
+  return {
+    data: companies as PartnerCompany[],
+    total: count ?? 0,
+    page,
+    pageSize
+  };
 }
 
 /** Jeden POST zamiast równoległych getPartnerTagsAction + getPartnerCompaniesAction. */
@@ -205,6 +243,52 @@ export async function addPartnerCompanyAction(data: {
   }
 
   return inserted;
+}
+
+export async function updatePartnerCompanyAction(
+  companyId: string,
+  data: {
+    name: string;
+    nip?: string | null;
+    street?: string | null;
+    city?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    notes?: string | null;
+    tag_ids?: string[];
+  }
+) {
+  await requireAuth();
+  if (!data.name?.trim()) throw new Error('Nazwa jest wymagana');
+
+  const { data: updated, error } = await supabase
+    .from('partner_companies')
+    .update({
+      name: data.name.trim(),
+      nip: data.nip || null,
+      street: data.street || null,
+      city: data.city || null,
+      phone: data.phone || null,
+      email: data.email || null,
+      notes: data.notes || null,
+    })
+    .eq('id', companyId)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  if (data.tag_ids !== undefined) {
+    // Refresh tags
+    await supabase.from('partner_company_tags').delete().eq('partner_company_id', companyId);
+    if (data.tag_ids.length > 0) {
+      await supabase.from('partner_company_tags').insert(
+        data.tag_ids.map((tag_id: string) => ({ partner_company_id: companyId, tag_id }))
+      );
+    }
+  }
+
+  return updated;
 }
 
 export async function deletePartnerCompanyAction(companyId: string) {

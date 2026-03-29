@@ -2,7 +2,7 @@
 
 import { requireAuth, requireAuthSession } from '@/modules/auth/auth.service';
 import { supabase } from '@/lib/supabase';
-import { generateProductNumber } from '@/lib/numbers';
+import { generateProductNumber, generateServiceNumber } from '@/lib/numbers';
 import type { Category, CategoryGroup } from '@/types';
 
 export async function getProductsAction(options: { shop_id?: string; branch_id?: string }) {
@@ -34,10 +34,14 @@ export async function createProductAction(data: {
   created_by_shop_id?: string;
   created_by_branch_id?: string;
   initial_quantity: number;
+  unit?: string;
+  is_service?: boolean;
 }) {
   await requireAuth();
 
-  const product_number = await generateProductNumber();
+  const product_number = data.is_service 
+    ? await generateServiceNumber() 
+    : await generateProductNumber();
 
   const { data: product, error } = await supabase
     .from('products')
@@ -54,6 +58,8 @@ export async function createProductAction(data: {
       photo_url: data.photo_url || null,
       created_by_shop_id: data.created_by_shop_id || null,
       created_by_branch_id: data.created_by_branch_id || null,
+      unit: data.unit || null,
+      is_service: !!data.is_service,
     })
     .select()
     .single();

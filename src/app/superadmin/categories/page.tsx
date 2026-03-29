@@ -26,7 +26,11 @@ export default function SuperAdminCategoriesPage() {
   const [loading, setLoading] = useState(true);
 
   const [showGroupForm, setShowGroupForm] = useState(false);
-  const [groupForm, setGroupForm] = useState({ name: '', is_products_type: false });
+  const [groupForm, setGroupForm] = useState<{ name: string; is_products_type: boolean; type: 'PRODUCT' | 'SERVICE' }>({ 
+    name: '', 
+    is_products_type: false,
+    type: 'PRODUCT'
+  });
   const [groupSaving, setGroupSaving] = useState(false);
   const [groupError, setGroupError] = useState('');
 
@@ -74,9 +78,10 @@ export default function SuperAdminCategoriesPage() {
       await addCategoryGroupAction({
         name: groupForm.name,
         is_products_type: groupForm.is_products_type,
+        type: groupForm.type,
       });
       setShowGroupForm(false);
-      setGroupForm({ name: '', is_products_type: false });
+      setGroupForm({ name: '', is_products_type: false, type: 'PRODUCT' });
       window.location.reload();
     } catch (err) {
       setGroupError('Błąd zapisu');
@@ -193,21 +198,51 @@ export default function SuperAdminCategoriesPage() {
                 required
               />
 
-              <label className="flex items-start gap-2.5 cursor-pointer group/cb">
-                <div
-                  className={[
-                    'w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all',
-                    groupForm.is_products_type ? 'bg-primary border-primary' : 'border-border group-hover/cb:border-primary',
-                  ].join(' ')}
-                  onClick={() => setGroupForm((f) => ({ ...f, is_products_type: !f.is_products_type }))}
-                >
-                  {groupForm.is_products_type && <Check className="w-3 h-3 text-primary-foreground" />}
+              <div className="space-y-2">
+                <label className="text-[10px] font-bold text-muted-foreground uppercase ml-1">Typ grupy</label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGroupForm({ ...groupForm, type: 'PRODUCT', is_products_type: true })}
+                    className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-all ${
+                      groupForm.type === 'PRODUCT' 
+                        ? 'bg-primary/10 border-primary text-primary shadow-sm shadow-primary/10' 
+                        : 'border-border bg-muted/5 text-muted-foreground hover:bg-muted'
+                    }`}
+                  >
+                    Produkty
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGroupForm({ ...groupForm, type: 'SERVICE', is_products_type: false })}
+                    className={`flex-1 py-2 rounded-xl text-xs font-semibold border transition-all ${
+                      groupForm.type === 'SERVICE' 
+                        ? 'bg-primary/10 border-primary text-primary shadow-sm shadow-primary/10' 
+                        : 'border-border bg-muted/5 text-muted-foreground hover:bg-muted'
+                    }`}
+                  >
+                    Usługi
+                  </button>
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-foreground">Typ: Produkty</p>
-                  <p className="text-xs text-muted-foreground">Sklepy mogą dodawać produkty tylko do grup z tym flagiem</p>
-                </div>
-              </label>
+              </div>
+
+              {groupForm.type === 'PRODUCT' && (
+                <label className="flex items-start gap-2.5 cursor-pointer group/cb p-2 rounded-xl hover:bg-muted/50 transition-colors">
+                  <div
+                    className={[
+                      'w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 mt-0.5 transition-all',
+                      groupForm.is_products_type ? 'bg-primary border-primary' : 'border-border group-hover/cb:border-primary',
+                    ].join(' ')}
+                    onClick={() => setGroupForm((f) => ({ ...f, is_products_type: !f.is_products_type }))}
+                  >
+                    {groupForm.is_products_type && <Check className="w-3 h-3 text-primary-foreground" />}
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Widoczne w magazynie</p>
+                    <p className="text-[10px] text-muted-foreground leading-tight">Pozwala oddziałom na przypisywanie produktów do tej grupy</p>
+                  </div>
+                </label>
+              )}
 
               <div className="flex gap-2 pt-1">
                 <Button type="submit" size="sm" loading={groupSaving} fullWidth>
@@ -238,8 +273,13 @@ export default function SuperAdminCategoriesPage() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-medium text-foreground truncate">{g.name}</span>
                     <GlobalBadge />
-                    {g.is_products_type && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary bg-primary/10 rounded-md px-1.5 py-0.5">
+                    {g.type === 'SERVICE' ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-500 bg-amber-500/10 rounded-md px-1.5 py-0.5 border border-amber-500/20">
+                        <Tag className="w-2.5 h-2.5" />
+                        Usługi
+                      </span>
+                    ) : g.is_products_type && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary bg-primary/10 rounded-md px-1.5 py-0.5 border border-primary/20">
                         <PackageCheck className="w-2.5 h-2.5" />
                         Produkty
                       </span>
@@ -365,8 +405,13 @@ export default function SuperAdminCategoriesPage() {
                     <div className="flex-1 flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-semibold text-foreground">{group.name}</span>
                       <GlobalBadge />
-                      {group.is_products_type && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary bg-primary/10 rounded-md px-1.5 py-0.5">
+                      {group.type === 'SERVICE' ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-amber-500 bg-amber-500/10 rounded-md px-1.5 py-0.5 border border-amber-500/20">
+                          <Tag className="w-2.5 h-2.5" />
+                          Usługi
+                        </span>
+                      ) : group.is_products_type && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary bg-primary/10 rounded-md px-1.5 py-0.5 border border-primary/20">
                           <PackageCheck className="w-2.5 h-2.5" />
                           Produkty
                         </span>

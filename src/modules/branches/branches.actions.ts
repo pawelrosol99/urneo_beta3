@@ -4,6 +4,7 @@ import { requireAuth, requireAuthSession } from '@/modules/auth/auth.service';
 import { supabase } from '@/lib/supabase';
 import { generateBranchNumber } from '@/lib/numbers';
 import type { CompanyRole } from '@/types';
+import { revalidatePath } from 'next/cache';
 
 export async function getMyBranchesAction() {
   const authUser = await requireAuth();
@@ -116,6 +117,7 @@ export async function createBranchAction(data: {
     .single();
 
   if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
   return inserted;
 }
 
@@ -181,6 +183,7 @@ export async function updateBranchUserRoleAction(
     .single();
 
   if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
   return updated;
 }
 
@@ -237,6 +240,7 @@ export async function removeBranchUserAction(branchId: string, roleId: string) {
       .eq('id', roleRow.user_id);
   }
 
+  revalidatePath('/', 'layout');
   return { ok: true };
 }
 
@@ -294,6 +298,7 @@ export async function assignBranchUserAction(branchId: string, userId: string, r
       .eq('id', userId);
   }
 
+  revalidatePath('/', 'layout');
   return data;
 }
 
@@ -358,6 +363,7 @@ export async function updateBranchDetailsAction(branchId: string, data: {
     .eq('id', branchId);
 
   if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
   return { ok: true };
 }
 
@@ -373,5 +379,6 @@ export async function updateBranchBillingCycleDayAction(branchId: string, day: n
     .eq('id', branchId);
 
   if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
   return { ok: true };
 }

@@ -101,10 +101,10 @@ export function GlobalWorkSessionWidget() {
       disabled={toggling}
       title={isActive ? 'Zakończ sesję pracy' : 'Rozpocznij sesję pracy (pierwszy oddział)'}
       className={[
-        'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold font-mono tabular-nums transition-all border shadow-sm',
+        'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold font-mono tabular-nums transition-all border shadow-sm',
         isActive
-          ? 'bg-destructive/10 text-destructive border-transparent hover:bg-destructive/20'
-          : 'bg-green-500/10 text-green-600 dark:text-green-400 border-transparent hover:bg-green-500/20',
+          ? 'bg-destructive/10 text-destructive border-destructive/20 hover:bg-destructive/20'
+          : 'bg-transparent text-muted-foreground border-transparent hover:bg-muted hover:text-foreground',
       ].join(' ')}
     >
       {toggling ? (
@@ -114,7 +114,7 @@ export function GlobalWorkSessionWidget() {
       ) : (
         <Play className="w-3.5 h-3.5 shrink-0 fill-current" />
       )}
-      {isActive && elapsed && <span>{elapsed}</span>}
+      {isActive && elapsed && <span className="text-[11px] leading-none">{elapsed}</span>}
     </button>
   );
 }

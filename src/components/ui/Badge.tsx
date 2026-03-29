@@ -18,20 +18,21 @@ interface BadgeProps {
   variant?: BadgeVariant;
   className?: string;
   dot?: boolean;
+  style?: React.CSSProperties;
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  default:     'bg-muted text-muted-foreground',
-  primary:     'bg-primary/15 text-primary',
-  secondary:   'bg-secondary text-secondary-foreground',
-  gray:        'bg-muted text-muted-foreground',
-  success:     'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400',
-  green:       'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400',
-  warning:     'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400',
-  orange:      'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400',
-  info:        'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400',
-  destructive: 'bg-destructive/10 text-destructive',
-  red:         'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400',
+  default:     'bg-muted/50 text-muted-foreground border border-border/40',
+  primary:     'bg-primary/10 text-primary border border-primary/20',
+  secondary:   'bg-secondary text-secondary-foreground border border-border/40',
+  gray:        'bg-muted/50 text-muted-foreground border border-border/40',
+  success:     'bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20',
+  green:       'bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20',
+  warning:     'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',
+  orange:      'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',
+  info:        'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20',
+  destructive: 'bg-destructive/10 text-destructive border border-destructive/20',
+  red:         'bg-destructive/10 text-destructive border border-destructive/20',
 };
 
 const dotClasses: Record<BadgeVariant, string> = {
@@ -48,7 +49,7 @@ const dotClasses: Record<BadgeVariant, string> = {
   red:         'bg-red-600 dark:bg-red-400',
 };
 
-export function Badge({ children, variant = 'default', className = '', dot = false }: BadgeProps) {
+export function Badge({ children, variant = 'default', className = '', dot = false, style }: BadgeProps) {
   return (
     <span
       className={[
@@ -56,6 +57,7 @@ export function Badge({ children, variant = 'default', className = '', dot = fal
         variantClasses[variant],
         className,
       ].join(' ')}
+      style={style}
     >
       {dot && (
         <span className={`w-1.5 h-1.5 rounded-full ${dotClasses[variant]} shrink-0`} />

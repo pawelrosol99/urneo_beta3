@@ -12,19 +12,20 @@ interface StatCardProps {
   };
   sub?: string;      // small label below value
   className?: string;
+  onClick?: () => void;
 }
 
-export function StatCard({ label, value, icon, iconColor, change, sub, className = '' }: StatCardProps) {
+export function StatCard({ label, value, icon, iconColor, change, sub, className = '', onClick }: StatCardProps) {
   const isPositive = change && change.value > 0;
   const isNegative = change && change.value < 0;
 
   return (
     <div
       className={[
-        'bg-card border border-border rounded-2xl p-5 flex items-start gap-4 transition-all duration-150',
+        'bg-card border border-border/60 rounded-2xl p-5 flex items-start gap-4 transition-all duration-300 shadow-card hover:shadow-md hover:border-border',
         className,
       ].join(' ')}
-      style={{ boxShadow: 'var(--shadow-card)' }}
+      onClick={onClick}
     >
       {/* Icon */}
       <div

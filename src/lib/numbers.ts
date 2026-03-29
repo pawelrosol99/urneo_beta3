@@ -102,3 +102,18 @@ export async function generateOrderNumber(): Promise<string> {
   }
   throw new Error('Could not generate unique order number');
 }
+
+export async function generateServiceNumber(): Promise<string> {
+  let attempts = 0;
+  while (attempts < 20) {
+    const num = `USL-${randomFiveDigits()}`;
+    const { data } = await supabase
+      .from('products')
+      .select('id')
+      .eq('product_number', num)
+      .maybeSingle();
+    if (!data) return num;
+    attempts++;
+  }
+  throw new Error('Could not generate unique service number');
+}

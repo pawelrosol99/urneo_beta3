@@ -2,6 +2,7 @@
 
 import { requireAuth, requireAuthSession } from '@/modules/auth/auth.service';
 import { supabase } from '@/lib/supabase';
+import { revalidatePath } from 'next/cache';
 
 function isCompanyAdmin(
   authUser: { global_role?: string; company_id?: string | null; companyRoles?: { company_id: string; branch_id: string | null; role: string }[] },
@@ -121,6 +122,7 @@ export async function createInvitationAction(
     .single();
 
   if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
   return invitation;
 }
 
@@ -143,6 +145,7 @@ export async function deleteInvitationAction(invitationId: string) {
     .eq('id', invitationId);
 
   if (deleteError) throw new Error(deleteError.message);
+  revalidatePath('/', 'layout');
   return { ok: true };
 }
 
@@ -174,6 +177,7 @@ export async function respondToInvitationAction(invitationId: string, action: 'A
       .from('company_invitations')
       .update({ status: 'REJECTED', responded_at })
       .eq('id', invitationId);
+    revalidatePath('/', 'layout');
     return { status: 'REJECTED' };
   }
 
@@ -260,6 +264,7 @@ export async function respondToInvitationAction(invitationId: string, action: 'A
     .update({ status: 'ACCEPTED', responded_at })
     .eq('id', invitationId);
 
+  revalidatePath('/', 'layout');
   return { status: 'ACCEPTED' };
 }
 
@@ -453,5 +458,6 @@ export async function markNotificationReadAction(id: string) {
     .single();
 
   if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
   return data;
 }

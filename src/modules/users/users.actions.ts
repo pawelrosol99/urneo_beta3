@@ -54,3 +54,15 @@ export async function updateMeAction(updates: Record<string, unknown>) {
   }
   return safe;
 }
+
+export async function getBranchUsersAction(branchId: string) {
+  await requireAuth();
+
+  const { data, error } = await supabase
+    .from('user_company_roles')
+    .select('user:users(id, first_name, last_name, email, photo_url)')
+    .eq('branch_id', branchId);
+
+  if (error) throw new Error(error.message);
+  return (data?.map(d => d.user) || []).filter(Boolean);
+}

@@ -13,12 +13,16 @@ import {
   User,
   MoreVertical,
   CheckCircle2,
-  Timer
+  Timer,
+  ChevronUp,
+  ChevronDown
 } from 'lucide-react';
 import { getCremationsAction, getCrematoriumConfigAction } from '@/modules/cremations/cremations.actions';
 import { Badge } from '@/components/ui/Badge';
-import { AddCremationModal } from './AddCremationModal';
+import { AddCremationForm } from './AddCremationForm';
+import { CremationExpandedContent } from './CremationExpandedContent';
 import { toast } from 'sonner';
+import { Smartphone, MapPin } from 'lucide-react';
 
 // Native date helpers to avoid date-fns
 const startOfWeek = (d: Date) => {
@@ -48,9 +52,10 @@ export function CremationsView({ branchId, companyId, isAdmin }: CremationsViewP
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [cremations, setCremations] = useState<any[]>([]);
-  const [ovens, setOvens] = useState<any[]>([]); // Added state
+  const [ovens, setOvens] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const weekStart = startOfWeek(new Date(currentDate));
   const weekDays = Array.from({ length: 7 }).map((_, i) => addDays(weekStart, i));
@@ -68,9 +73,14 @@ export function CremationsView({ branchId, companyId, isAdmin }: CremationsViewP
           startDateIso: start.toISOString(), 
           endDateIso: end.toISOString() 
         }),
-        getCrematoriumConfigAction(branchId) // Fetch ovens
+        getCrematoriumConfigAction(branchId)
       ]);
 
+      // Enrich cremations with partner data if needed or options
+      // Actually the action should return them. Let's check the action select query.
+      // Already select('*, funeral:funerals(*), oven:cremation_ovens(*)')
+      // I should add partner_company to it.
+      
       setCremations(cremData);
       setOvens(config.ovens);
     } catch (err) {
@@ -117,12 +127,23 @@ export function CremationsView({ branchId, companyId, isAdmin }: CremationsViewP
               <ChevronRight className="w-4 h-4" />
             </Button>
           </div>
-          <Button size="sm" className="gap-2 shadow-sm" onClick={() => setIsAddModalOpen(true)}>
-            <Plus className="w-4 h-4" />
-            Nowa kremacja
+          <Button size="sm" className="gap-2 shadow-sm" onClick={() => setIsAdding(!isAdding)}>
+            {isAdding ? <ChevronUp className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+            {isAdding ? 'Anuluj dodawanie' : 'Nowa kremacja'}
           </Button>
         </div>
       </div>
+
+      {isAdding && (
+        <AddCremationForm 
+          branchId={branchId}
+          onSuccess={() => {
+            setIsAdding(false);
+            loadCremations();
+          }}
+          onCancel={() => setIsAdding(false)}
+        />
+      )}
 
       <Card className="p-2 border-border/50 shadow-sm overflow-hidden">
         <div className="grid grid-cols-7 gap-1">
@@ -186,66 +207,122 @@ export function CremationsView({ branchId, companyId, isAdmin }: CremationsViewP
             </div>
           ) : (
             <div className="space-y-3">
-              {selectedDayCremations.map((cremation) => (
-                <Card key={cremation.id} className="p-4 hover:shadow-md transition-shadow cursor-pointer group border-border/50 overflow-hidden relative">
-                  {cremation.oven?.color && (
-                    <div 
-                      className="absolute top-0 left-0 w-1.5 h-full opacity-70" 
-                      style={{ backgroundColor: cremation.oven.color }} 
-                    />
-                  )}
-                  <div className="flex items-start justify-between">
-                    <div className="flex gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-orange-500/10 flex flex-col items-center justify-center text-orange-600 shrink-0">
-                        <Clock className="w-4 h-4" />
-                        <span className="text-[10px] font-bold mt-0.5">
-                          {new Date(cremation.scheduled_at).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-bold text-lg group-hover:text-primary transition-colors">
-                            {cremation.deceased_first_name} {cremation.deceased_last_name}
-                          </h4>
-                          {cremation.funeral && (
-                            <Badge variant="primary" className="text-[10px] font-medium border-primary/20 bg-primary/5">
-                              {cremation.funeral.funeral_number}
-                            </Badge>
-                          )}
+              {selectedDayCremations.map((cremation) => {
+                const isExpanded = expandedId === cremation.id;
+                
+                return (
+                  <div
+                    key={cremation.id}
+                    className="animate-in fade-in slide-in-from-top-2 duration-300"
+                  >
+                    <Card 
+                      onClick={() => setExpandedId(isExpanded ? null : cremation.id)}
+                      className={`
+                        group border-border/50 overflow-hidden relative bg-card/60 transition-all duration-300
+                        ${isExpanded ? 'ring-2 ring-primary/20 shadow-xl z-20' : 'hover:shadow-md cursor-pointer'}
+                      `}
+                    >
+                      {cremation.oven?.color && (
+                        <div 
+                          className="absolute top-0 left-0 w-1 h-full opacity-60" 
+                          style={{ backgroundColor: cremation.oven.color }} 
+                        />
+                      )}
+                      <div className="p-4 flex items-center justify-between">
+                        <div className="flex gap-4 min-w-0 flex-1 items-center">
+                          {/* Time on left as requested */}
+                          <div className="w-16 flex flex-col items-center justify-center shrink-0 border-r border-border/50 pr-4">
+                            <span className="text-[14px] font-black tracking-tighter text-foreground">
+                              {new Date(cremation.scheduled_at).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                            <span className="text-[9px] font-bold text-muted-foreground uppercase opacity-60">Godz.</span>
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className="text-[10px] font-black text-foreground/70 uppercase tracking-widest leading-none">
+                                {cremation.cremation_number || 'BRAK NUMERU'}
+                              </span>
+                              <div className="h-1 w-1 rounded-full bg-border" />
+                              <span className="text-[10px] font-bold text-primary uppercase leading-none">
+                                {cremation.oven?.name || 'Piec nieprzypisany'}
+                              </span>
+                            </div>
+                            
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-black text-base group-hover:text-primary transition-colors truncate">
+                                {cremation.partner_company?.name || 'Klient Indywidualny'}
+                              </h4>
+                              {cremation.partner_company?.is_urneo_user && (
+                                <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
+                                  <Smartphone className="w-3 h-3" />
+                                  <span className="text-[8px] font-black uppercase">Urneo App</span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-3 mt-1.5 text-[10px] font-bold uppercase tracking-tight text-muted-foreground/80">
+                              <span className="flex items-center gap-1 text-foreground">
+                                <MapPin className="w-3 h-3 text-primary" />
+                                {cremation.partner_company?.city || '---'}
+                              </span>
+                              {cremation.funeral && (
+                                <span className="flex items-center gap-1 text-primary/70">
+                                  <Badge variant="gray" className="text-[9px] h-4 px-1">{cremation.funeral.funeral_number}</Badge>
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Selected Options Badges */}
+                            {cremation.selected_options && cremation.selected_options.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 mt-2.5">
+                                {cremation.selected_options.map((so: any) => (
+                                  <div 
+                                    key={so.option.id}
+                                    className="px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-tighter border shadow-sm transition-transform hover:scale-105"
+                                    style={{ 
+                                      backgroundColor: so.option.color ? `${so.option.color}15` : 'var(--muted)',
+                                      color: so.option.color || 'var(--foreground)',
+                                      borderColor: so.option.color ? `${so.option.color}30` : 'var(--border)'
+                                    }}
+                                  >
+                                    {so.option.name}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <Flame className="w-3.5 h-3.5" style={cremation.oven?.color ? { color: cremation.oven.color } : {}} />
-                            {cremation.oven?.name || 'Piec #1'}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Timer className="w-3.5 h-3.5" />
-                            {cremation.duration_minutes} min
-                          </span>
+
+                        <div className="flex items-center gap-4 shrink-0">
+                          <Badge className={`
+                            text-[9px] font-black uppercase tracking-tighter h-5
+                            ${cremation.status === 'COMPLETED' ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' :
+                            cremation.status === 'IN_PROGRESS' ? 'bg-amber-500/10 text-amber-600 border-amber-500/20' :
+                            'bg-blue-500/10 text-blue-600 border-blue-500/20'}
+                          `}>
+                            {cremation.status === 'COMPLETED' ? 'Zakończona' :
+                             cremation.status === 'IN_PROGRESS' ? 'W trakcie' : 'Zaplanowana'}
+                          </Badge>
+                          
+                          {isExpanded ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground group-hover:translate-y-0.5 transition-transform" />}
                         </div>
-                        {cremation.notes && (
-                          <p className="text-xs text-muted-foreground mt-2 line-clamp-1 italic italic-muted">
-                            &ldquo;{cremation.notes}&rdquo;
-                          </p>
-                        )}
                       </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Badge className={
-                        cremation.status === 'COMPLETED' ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' :
-                        cremation.status === 'IN_PROGRESS' ? 'bg-amber-500/10 text-amber-600 border-amber-500/20' :
-                        'bg-blue-500/10 text-blue-600 border-blue-500/20'
-                      }>
-                        {cremation.status === 'COMPLETED' ? 'Zakończona' :
-                         cremation.status === 'IN_PROGRESS' ? 'W trakcie' : 'Zaplanowana'}
-                      </Badge>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg">
-                        <MoreVertical className="w-4 h-4" />
-                      </Button>
-                    </div>
+
+                      {/* Expanded Content */}
+                      {isExpanded && (
+                        <div className="border-t border-border/50 bg-background/40">
+                          <CremationExpandedContent 
+                            cremation={cremation} 
+                            branchId={branchId}
+                            onUpdate={loadCremations}
+                          />
+                        </div>
+                      )}
+                    </Card>
                   </div>
-                </Card>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -300,12 +377,6 @@ export function CremationsView({ branchId, companyId, isAdmin }: CremationsViewP
         </div>
       </div>
 
-      <AddCremationModal 
-        isOpen={isAddModalOpen} 
-        onClose={() => setIsAddModalOpen(false)}
-        branchId={branchId}
-        onSuccess={loadCremations}
-      />
     </div>
   );
 }

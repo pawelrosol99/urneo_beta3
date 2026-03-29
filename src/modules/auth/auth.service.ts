@@ -1,5 +1,4 @@
 import bcrypt from 'bcryptjs';
-import { cookies, headers } from 'next/headers';
 import { getServerSession } from 'next-auth';
 import { supabase } from '@/lib/supabase';
 import { authOptions } from '@/lib/auth';
@@ -74,10 +73,11 @@ async function loadFullUserById(userId: string): Promise<AuthUser | null> {
  * Jawnie przekazujemy req z next/headers, żeby sesja była dostępna w Server Actions.
  */
 export async function getAuthUser(): Promise<AuthUser | null> {
+  const { cookies, headers } = await import('next/headers');
   const [headersList, cookieStore] = await Promise.all([headers(), cookies()]);
   const req = {
     headers: Object.fromEntries(headersList.entries()),
-    cookies: Object.fromEntries(cookieStore.getAll().map((c) => [c.name, c.value])),
+    cookies: Object.fromEntries(cookieStore.getAll().map((c: any) => [c.name, c.value])),
   };
   const res = { getHeader: () => {}, setCookie: () => {}, setHeader: () => {} };
   const session = await getServerSession(req as never, res as never, authOptions);

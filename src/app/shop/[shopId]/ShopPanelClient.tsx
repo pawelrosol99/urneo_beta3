@@ -37,15 +37,13 @@ interface ShopRoleEntry {
   user: { id: string; user_number: string; first_name: string; last_name: string; email: string; photo_url?: string };
 }
 
-export function ShopPanelClient({ shopId }: { shopId: string }) {
+export function ShopPanelClient({ shopId, initialData }: { shopId: string, initialData: { shop: Shop, roles: ShopRoleEntry[] } }) {
   const { user } = useAuth();
   const { settings: bootstrapSettings } = useAppBootstrap();
   const searchParams = useSearchParams();
   const activeTab = (searchParams.get('tab') as 'info' | 'warehouse' | 'orders' | 'payroll' | 'settings') || 'info';
 
-  const [shop, setShop] = useState<Shop | null>(null);
-  const [roles, setRoles] = useState<ShopRoleEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { shop, roles } = initialData;
 
   const appSettings = { theme_control: bootstrapSettings.theme_control };
   const [assignOpen, setAssignOpen] = useState(false);
@@ -56,19 +54,7 @@ export function ShopPanelClient({ shopId }: { shopId: string }) {
 
   const isAdmin = user?.shopRoles.some((r) => r.shop_id === shopId && r.role === 'ADMIN') ?? false;
 
-  const load = useCallback(async () => {
-    try {
-      const data = await getShopWithUsersAction(shopId);
-      setShop(data.shop);
-      setRoles(data.roles);
-    } catch (err: any  ) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, [shopId]);
 
-  useEffect(() => { load(); }, [load]);
 
   async function searchUser() {
     setFormError('');
@@ -87,7 +73,6 @@ export function ShopPanelClient({ shopId }: { shopId: string }) {
     setSaving(true);
     try {
       await updateShopUserRoleAction(shopId, searchResult.id, assignForm.role);
-      await load();
       setAssignOpen(false);
       setSearchResult(null);
     } catch (err: any  ) {
@@ -97,13 +82,7 @@ export function ShopPanelClient({ shopId }: { shopId: string }) {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
+
 
   if (!shop) return <div className="text-center py-20 text-muted-foreground">Sklep nie znaleziony</div>;
 

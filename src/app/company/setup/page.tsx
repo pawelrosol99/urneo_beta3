@@ -1,14 +1,14 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Building2 } from 'lucide-react';
+import { Building2, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
 import { createCompanyAction } from '@/modules/companies/companies.actions';
 
-export default function CompanySetupPage() {
+function CompanySetupContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { refresh } = useAuth();
@@ -72,5 +72,18 @@ export default function CompanySetupPage() {
         </form>
       </div>
     </div>
+  );
+}
+
+export default function CompanySetupPage() {
+  return (
+    <Suspense fallback={
+      <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
+        <Loader2 className="w-8 h-8 text-primary animate-spin" />
+        <p className="text-sm text-muted-foreground animate-pulse">Ładowanie formularza...</p>
+      </div>
+    }>
+      <CompanySetupContent />
+    </Suspense>
   );
 }

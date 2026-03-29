@@ -1,13 +1,18 @@
-'use client';
-
 import { useEffect, useState, useCallback } from 'react';
-import { Card } from '@/components/ui/Card';
-import { StatCard } from '@/components/ui/StatCard';
-import { Store, Users, ShoppingCart, ArrowUpRight } from 'lucide-react';
-import { getBranchDashboardStatsAction } from '@/modules/branches/branches.actions';
 import { runDeduped } from '@/lib/inflight-promise';
 import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
+import { WidgetGrid } from './WidgetGrid';
+import { 
+  getWidgetsAction, 
+  getDashboardWidgetsAction, 
+  saveDashboardLayoutAction, 
+  removeDashboardWidgetAction 
+} from '@/modules/widgets/widgets.actions';
+import { getBranchDashboardStatsAction } from '@/modules/branches/branches.actions';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/Button';
+import { Settings2, Plus, LayoutDashboard, Check, Save } from 'lucide-react';
 
 interface Props {
   branchId: string;
@@ -21,6 +26,13 @@ export function BranchDashboardView({ branchId }: Props) {
     activeOrdersCount: number;
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  
+  // Widget System State
+  const [isEditing, setIsEditing] = useState(false);
+  const [availableWidgets, setAvailableWidgets] = useState<any[]>([]);
+  const [dashboardWidgets, setDashboardWidgets] = useState<any[]>([]);
+  const [layoutLoading, setLayoutLoading] = useState(true);
+  const [isDirty, setIsDirty] = useState(false);
 
   const now = new Date();
   const dayNames = ['Niedziela', 'Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota'];
@@ -30,6 +42,35 @@ export function BranchDashboardView({ branchId }: Props) {
 
   const firstName = user?.first_name ?? 'Użytkowniku';
 
+  const loadStats = useCallback(async () => {
+    try {
+      const data = await runDeduped('branch-dashboard-stats', branchId, () => getBranchDashboardStatsAction(branchId));
+      setStats(data);
+    } catch (err) {
+      console.error(err);
+    }
+  }, [branchId]);
+
+  const loadDashboard = useCallback(async () => {
+    setLayoutLoading(true);
+    try {
+      const [all, userLayout] = await Promise.all([
+        getWidgetsAction(),
+        getDashboardWidgetsAction({ branchId })
+      ]);
+      setAvailableWidgets(all.filter(w => w.is_enabled));
+      setDashboardWidgets(userLayout);
+    } catch (err: any) {
+      toast.error('Błąd ładowania dashboardu');
+    } finally {
+      setLayoutLoading(false);
+    }
+  }, [branchId]);
+
+  useEffect(() => {
+    Promise.all([loadStats(), loadDashboard()]).finally(() => setLoading(false));
+  }, [loadStats, loadDashboard]);
+
   function getGreeting() {
     const h = now.getHours();
     if (h < 12) return 'Dzień dobry';
@@ -37,194 +78,193 @@ export function BranchDashboardView({ branchId }: Props) {
     return 'Dobry wieczór';
   }
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await runDeduped('branch-dashboard-stats', branchId, () => getBranchDashboardStatsAction(branchId));
-      setStats(data);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
+  async function handleAddWidget(widget: any) {
+    // Check if already on dashboard
+    if (dashboardWidgets.some(dw => dw.widget_id === widget.id)) {
+      toast.error('Ten widget jest już na Twoim dashboardzie');
+      return;
     }
-  }, [branchId]);
 
-  useEffect(() => { load(); }, [load]);
+    const newDw = {
+      id: `temp-${Date.now()}`,
+      widget_id: widget.id,
+      widget: widget,
+      x: 0,
+      y: Infinity, // put at the bottom
+      w: widget.default_w,
+      h: widget.default_h,
+      branch_id: branchId
+    };
+
+    setDashboardWidgets(prev => [...prev, newDw]);
+    setIsDirty(true);
+  }
+
+  async function handleRemoveWidget(id: string) {
+    try {
+      if (!id.startsWith('temp-')) {
+        await removeDashboardWidgetAction(id);
+      }
+      setDashboardWidgets(prev => prev.filter(w => w.id !== id));
+      toast.success('Widget usunięty');
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  }
+
+  function handleLayoutChange(newLayout: any[]) {
+    setDashboardWidgets(prev => {
+      const updated = prev.map(w => {
+        const item = newLayout.find(l => l.i === w.id);
+        if (item) {
+          return { ...w, x: item.x, y: item.y, w: item.w, h: item.h };
+        }
+        return w;
+      });
+      // Check if anything actually changed to set dirty
+      return updated;
+    });
+    setIsDirty(true);
+  }
+
+  async function handleSave() {
+    try {
+      const toSave = dashboardWidgets.map(({ id, widget, ...rest }) => {
+        const clean: any = { ...rest };
+        if (id.startsWith('temp-')) delete clean.id; else clean.id = id;
+        return clean;
+      });
+      await saveDashboardLayoutAction(toSave);
+      toast.success('Układ zapisany');
+      setIsEditing(false);
+      setIsDirty(false);
+      await loadDashboard(); // refresh IDs
+    } catch (err: any) {
+      toast.error(err.message);
+    }
+  }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8 pb-20">
 
-      {/* ── Welcome bar + KPI row ── */}
-      <div className="flex flex-col lg:flex-row lg:items-center gap-4">
-        {/* Greeting */}
+      {/* ── Welcome bar ── */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex-1 min-w-0">
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">
-            {getGreeting()}, {firstName}!
+          <h1 className="text-3xl font-black text-foreground tracking-tight flex items-center gap-3">
+            <span className="text-primary/40">#</span> {getGreeting()}, {firstName}!
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">{dateLabel}</p>
+          <div className="flex items-center gap-2 mt-1.5">
+            <p className="text-sm font-medium text-muted-foreground">{dateLabel}</p>
+            <div className="w-1 h-1 rounded-full bg-border" />
+            <p className="text-[10px] uppercase font-bold tracking-widest text-primary/60">Urneo SaaS Dashboard</p>
+          </div>
         </div>
 
-        {/* KPI stat cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 lg:w-auto lg:ml-auto">
-          {loading ? (
+        <div className="flex items-center gap-3">
+          {isEditing ? (
             <>
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="bg-card border border-border rounded-2xl p-5 animate-pulse h-[90px]" />
-              ))}
+              <Button 
+                variant="outline" 
+                onClick={() => {
+                  setIsEditing(false);
+                  loadDashboard(); // reset
+                }}
+              >
+                Anuluj
+              </Button>
+              <Button variant="primary" onClick={handleSave} className="gap-2 shadow-lg shadow-primary/20">
+                <Save className="w-4 h-4" />
+                Zastosuj zmiany
+              </Button>
             </>
           ) : (
-            <>
-              <StatCard
-                label="Sklepy oddziału"
-                value={stats?.shopsCount ?? 0}
-                icon={<Store className="w-5 h-5" />}
-                iconColor="bg-blue-500/10 text-blue-600 dark:text-blue-400"
-              />
-              <StatCard
-                label="Pracownicy"
-                value={stats?.employeesCount ?? 0}
-                icon={<Users className="w-5 h-5" />}
-                iconColor="bg-green-500/10 text-green-600 dark:text-green-400"
-              />
-              <StatCard
-                label="Aktywne zamówienia"
-                value={stats?.activeOrdersCount ?? 0}
-                icon={<ShoppingCart className="w-5 h-5" />}
-                iconColor="bg-primary/10 text-primary"
-              />
-            </>
+            <Button 
+              variant="outline" 
+              onClick={() => setIsEditing(true)} 
+              className="gap-2 border-primary/20 text-primary hover:bg-primary/5"
+            >
+              <Settings2 className="w-4 h-4" />
+              Tryb edycji
+            </Button>
           )}
         </div>
       </div>
 
-      {/* ── Main content grid ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-
-        {/* Left: Quick actions */}
-        <div className="lg:col-span-2 flex flex-col gap-5">
-
-          {/* Quick access cards */}
-          <Card padding="md">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="font-semibold text-foreground text-sm">Szybki dostęp</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Najczęściej używane moduły</p>
-              </div>
+      {/* ── Edit Mode Gallery ── */}
+      {isEditing && (
+        <div className="bg-primary/5 border border-primary/20 rounded-3xl p-6 mb-2 animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-8 h-8 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-sm">
+              <Plus className="w-5 h-5" />
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { tab: 'warehouse', label: 'Magazyn', icon: <Package className="w-5 h-5" />, color: 'bg-purple-500/10 text-purple-600 dark:text-purple-400' },
-                { tab: 'shops', label: 'Sklepy', icon: <Store className="w-5 h-5" />, color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
-                { tab: 'orders', label: 'Zamówienia', icon: <ShoppingCart className="w-5 h-5" />, color: 'bg-orange-500/10 text-orange-600 dark:text-orange-400' },
-                { tab: 'funerals', label: 'Pogrzeby', icon: <Flower className="w-5 h-5" />, color: 'bg-rose-500/10 text-rose-600 dark:text-rose-400' },
-              ].map(({ tab, label, icon, color }) => (
-                <Link
-                  key={tab}
-                  href={`/branch/${branchId}?tab=${tab}`}
-                  className="group flex flex-col items-center gap-2.5 p-4 rounded-xl bg-muted/50 hover:bg-muted transition-all duration-150 cursor-pointer text-center"
+            <div>
+              <h2 className="font-bold text-foreground">Dodaj Widgety</h2>
+              <p className="text-xs text-muted-foreground font-medium">Kliknij w widget, aby dodać go do swojej siatki</p>
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4">
+            {availableWidgets.map(w => {
+              const isOnDashboard = dashboardWidgets.some(dw => dw.widget_id === w.id);
+              return (
+                <button
+                  key={w.id}
+                  onClick={() => handleAddWidget(w)}
+                  className={`group relative flex flex-col items-center p-4 rounded-2xl border transition-all ${
+                    isOnDashboard 
+                    ? 'bg-muted/50 border-border opacity-50 cursor-not-allowed' 
+                    : 'bg-card border-border hover:border-primary/40 hover:shadow-md cursor-pointer'
+                  }`}
                 >
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105 ${color}`}>
-                    {icon}
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-3 transition-transform group-hover:scale-110 ${
+                    isOnDashboard ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary'
+                  }`}>
+                    <LayoutDashboard className="w-5 h-5" />
                   </div>
-                  <span className="text-xs font-medium text-foreground">{label}</span>
-                </Link>
-              ))}
-            </div>
-          </Card>
-
-          {/* Status overview */}
-          <Card padding="md">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="font-semibold text-foreground text-sm">Przegląd statusów</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Aktualny stan oddziału</p>
-              </div>
-              <Link
-                href={`/branch/${branchId}?tab=orders`}
-                className="flex items-center gap-1 text-xs text-primary hover:underline font-medium"
-              >
-                Wszystkie
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {[
-                { label: 'Oczekujące', value: '—', color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400', dot: 'bg-amber-500' },
-                { label: 'W realizacji', value: '—', color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400', dot: 'bg-blue-500' },
-                { label: 'Gotowe', value: '—', color: 'bg-green-500/10 text-green-600 dark:text-green-400', dot: 'bg-green-500' },
-              ].map(({ label, value, color, dot }) => (
-                <div key={label} className={`flex items-center gap-3 p-3.5 rounded-xl ${color.split(' ')[0]}`}>
-                  <span className={`w-2.5 h-2.5 rounded-full ${dot} shrink-0`} />
-                  <div>
-                    <p className={`text-lg font-bold ${color.split(' ').slice(1).join(' ')}`}>{value}</p>
-                    <p className="text-xs text-muted-foreground">{label}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
+                  <span className="text-[10px] font-bold uppercase tracking-tight text-center leading-tight">{w.label}</span>
+                  {isOnDashboard && (
+                    <div className="absolute top-1.5 right-1.5">
+                      <Check className="w-3 h-3 text-emerald-500" />
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
+      )}
 
-        {/* Right: Info panel */}
-        <div className="flex flex-col gap-4">
-          <Card padding="md">
-            <h2 className="font-semibold text-foreground text-sm mb-3">Informacje</h2>
-            <div className="flex flex-col gap-3">
-              <InfoRow label="Sklepy" value={stats?.shopsCount ?? '—'} loading={loading} />
-              <InfoRow label="Pracownicy" value={stats?.employeesCount ?? '—'} loading={loading} />
-              <InfoRow label="Aktywne zlecenia" value={stats?.activeOrdersCount ?? '—'} loading={loading} />
-            </div>
-          </Card>
-
-          <Card padding="md" className="border-dashed border-2 bg-muted/20" noBorder>
-            <div className="text-center py-2">
-              <div className="w-10 h-10 rounded-xl bg-muted mx-auto mb-3 flex items-center justify-center">
-                <BarChart className="w-5 h-5 text-muted-foreground/50" />
-              </div>
-              <p className="text-sm font-semibold text-foreground mb-1">Wykresy wkrótce</p>
-              <p className="text-xs text-muted-foreground">
-                Widgety analityczne pojawią się tu w przyszłości.
-              </p>
-            </div>
-          </Card>
+      {/* ── Widget Grid ── */}
+      {layoutLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-pulse">
+          {[1,2,3,4,5,6].map(i => (
+            <div key={i} className="bg-muted rounded-3xl h-64 border border-border/10" />
+          ))}
         </div>
-      </div>
-    </div>
-  );
-}
-
-function InfoRow({ label, value, loading }: { label: string; value: string | number; loading: boolean }) {
-  return (
-    <div className="flex items-center justify-between py-2 border-b border-border last:border-0">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {loading ? (
-        <div className="w-8 h-4 bg-muted rounded animate-pulse" />
+      ) : dashboardWidgets.length === 0 && !isEditing ? (
+        <div className="text-center py-40 bg-muted/20 rounded-[40px] border-4 border-dashed border-border/10">
+          <div className="w-20 h-20 bg-muted/50 rounded-3xl mx-auto mb-6 flex items-center justify-center">
+            <LayoutDashboard className="w-10 h-10 text-muted-foreground/30" />
+          </div>
+          <h2 className="text-xl font-bold text-foreground mb-2">Twój Dashboard jest pusty</h2>
+          <p className="text-muted-foreground max-w-sm mx-auto mb-8 font-medium">
+            Przejdź w tryb edycji, aby wybrać funkcjonalne widgety, które pomogą Ci w codziennej pracy.
+          </p>
+          <Button onClick={() => setIsEditing(true)} variant="primary" size="lg" className="rounded-2xl px-8 shadow-xl shadow-primary/20">
+            Zacznij personalizację
+          </Button>
+        </div>
       ) : (
-        <span className="text-sm font-semibold text-foreground">{value}</span>
+        <div className={isEditing ? 'bg-muted/5 rounded-[40px] border-2 border-dashed border-primary/10 -m-4 p-4 transition-all' : ''}>
+          <WidgetGrid 
+            widgets={dashboardWidgets}
+            isEditing={isEditing}
+            onLayoutChange={handleLayoutChange}
+            onRemove={handleRemoveWidget}
+            branchId={branchId}
+          />
+        </div>
       )}
     </div>
-  );
-}
-
-// Inline icon imports to avoid extra import lines
-function Package({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m7.5 4.27 9 5.15" /><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /><path d="m3.3 7 8.7 5 8.7-5" /><path d="M12 22V12" />
-    </svg>
-  );
-}
-function Flower({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="3" /><path d="M12 2a4 4 0 0 1 4 4 4 4 0 0 1-4 4 4 4 0 0 1-4-4 4 4 0 0 1 4-4" /><path d="M12 14a4 4 0 0 1 4 4 4 4 0 0 1-4 4 4 4 0 0 1-4-4 4 4 0 0 1 4-4" /><path d="M2 12a4 4 0 0 1 4-4 4 4 0 0 1 4 4 4 4 0 0 1-4 4 4 4 0 0 1-4-4" /><path d="M14 12a4 4 0 0 1 4-4 4 4 0 0 1 4 4 4 4 0 0 1-4 4 4 4 0 0 1-4-4" />
-    </svg>
-  );
-}
-function BarChart({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="12" y1="20" x2="12" y2="10" /><line x1="18" y1="20" x2="18" y2="4" /><line x1="6" y1="20" x2="6" y2="16" />
-    </svg>
   );
 }

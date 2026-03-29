@@ -98,6 +98,7 @@ export interface CategoryGroup {
   id: string;
   name: string;
   is_products_type: boolean;
+  type: 'PRODUCT' | 'SERVICE';
   created_at: string;
 }
 
@@ -127,6 +128,8 @@ export interface Product {
   photo_url?: string | null;
   created_by_shop_id: string | null;
   created_by_branch_id: string | null;
+  unit?: string | null;
+  is_service: boolean;
   created_at: string;
   updated_at: string;
   category_group?: CategoryGroup;
