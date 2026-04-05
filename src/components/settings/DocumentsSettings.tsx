@@ -339,6 +339,7 @@ export function DocumentsSettings({ branchId, shopId, isAdmin }: Props) {
 
       {editorOpen && selectedCategoryId && (
         <DocumentEditorModal
+          branchId={branchId || null}
           initialName={editingTemplate?.name ?? ''}
           initialOrientation={editingTemplate?.orientation ?? 'portrait'}
           initialContent={editingTemplate?.content ?? defaultContent}

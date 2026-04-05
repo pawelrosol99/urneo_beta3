@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 
 // Helper function
 function daysBetween(from: string, to: string): number {
@@ -42,12 +42,12 @@ export async function createLeaveRequestAction(data: {
 }) {
   const authUser = await requireAuth();
 
-  if (!data.date_from || !data.date_to) throw new Error('date_from i date_to są wymagane');
+  if (!data.date_from || !data.date_to) throw new Error('date_from i date_to sÄ… wymagane');
 
   const requestType = data.request_type === 'SICK_LEAVE' ? 'SICK_LEAVE' : 'VACATION';
 
   const companyRole = authUser.companyRoles.find((r: { branch_id: string | null }) => r.branch_id === data.branchId);
-  if (!companyRole) throw new Error('Brak przypisania do oddziału');
+  if (!companyRole) throw new Error('Brak przypisania do oddziaĹ‚u');
 
   const company_id = (companyRole as { company_id: string }).company_id;
   const days_count = daysBetween(data.date_from, data.date_to);
@@ -71,10 +71,10 @@ export async function createLeaveRequestAction(data: {
       .eq('status', 'PENDING')
       .eq('request_type', 'VACATION');
 
-    const pendingDays = (pending ?? []).reduce((s, r) => s + (r.days_count ?? 0), 0);
+    const pendingDays = (pending ?? []).reduce((s: number, r: any) => s + (r.days_count ?? 0), 0);
     const available = total - used - pendingDays;
     if (days_count > available) {
-      throw new Error(`Niewystarczająca liczba dni. Dostępne: ${available}, żądane: ${days_count}`);
+      throw new Error(`NiewystarczajÄ…ca liczba dni. DostÄ™pne: ${available}, ĹĽÄ…dane: ${days_count}`);
     }
   }
 
@@ -117,14 +117,14 @@ export async function decideLeaveRequestAction(id: string, status: 'ACCEPTED' | 
       r.branch_id === reqRow.branch_id && r.role === 'ADMIN'
   );
   if (!isBranchAdmin && authUser.global_role !== 'SUPERADMIN') {
-    throw new Error('Brak uprawnień');
+    throw new Error('Brak uprawnieĹ„');
   }
 
   if (status !== 'ACCEPTED' && status !== 'REJECTED') {
-    throw new Error('status musi być ACCEPTED lub REJECTED');
+    throw new Error('status musi byÄ‡ ACCEPTED lub REJECTED');
   }
   if (reqRow.status !== 'PENDING') {
-    throw new Error('Wniosek został już rozpatrzony');
+    throw new Error('Wniosek zostaĹ‚ juĹĽ rozpatrzony');
   }
 
   if (status === 'ACCEPTED' && (reqRow as { request_type?: string }).request_type !== 'SICK_LEAVE') {

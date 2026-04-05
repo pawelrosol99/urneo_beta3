@@ -1,3 +1,5 @@
+import type { UserPermissions } from '@/types';
+
 export interface BranchEmployeeRow {
   id: string; // ID roli
   user_id: string;
@@ -9,6 +11,7 @@ export interface BranchEmployeeRow {
   hourly_rate: number | null;
   vacation_days_total: number | null;
   vacation_days_used: number | null;
+  permissions?: UserPermissions | null;
   added_at: string | null;
   user_number: string;
   first_name: string;
@@ -22,4 +25,4 @@ export interface BranchEmployeeRow {
   branch_name: string | null;
 }
 
-export type ModalTab = 'summary' | 'personal' | 'leave' | 'contract' | 'shift_scheme' | 'schedule';
+export type ModalTab = 'summary' | 'personal' | 'leave' | 'contract' | 'shift_scheme' | 'schedule' | 'billing' | 'access';

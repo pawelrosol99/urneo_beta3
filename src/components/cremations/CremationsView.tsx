@@ -89,6 +89,7 @@ export function CremationsView({ branchId, companyId, isAdmin }: CremationsViewP
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId, weekStart.toISOString()]);
 
   useEffect(() => {
@@ -297,7 +298,7 @@ export function CremationsView({ branchId, companyId, isAdmin }: CremationsViewP
                         <div className="flex items-center gap-4 shrink-0">
                           <Badge className={`
                             text-[9px] font-black uppercase tracking-tighter h-5
-                            ${cremation.status === 'COMPLETED' ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' :
+                            ${cremation.status === 'COMPLETED' ? 'bg-primary/ text-primary border-primary' :
                             cremation.status === 'IN_PROGRESS' ? 'bg-amber-500/10 text-amber-600 border-amber-500/20' :
                             'bg-blue-500/10 text-blue-600 border-blue-500/20'}
                           `}>

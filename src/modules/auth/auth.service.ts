@@ -1,8 +1,9 @@
 import bcrypt from 'bcryptjs';
 import { getServerSession } from 'next-auth';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin } from '@/lib/supabase';
 import { authOptions } from '@/lib/auth';
 import { generateUserNumber } from '@/lib/numbers';
+import { cache } from 'react';
 import type { AuthUser } from '@/types';
 
 export async function registerUser(data: {
@@ -11,7 +12,7 @@ export async function registerUser(data: {
   email: string;
   password: string;
 }) {
-  const existing = await supabase
+  const existing = await supabaseAdmin
     .from('users')
     .select('id')
     .eq('email', data.email)
@@ -24,7 +25,7 @@ export async function registerUser(data: {
   const password_hash = await bcrypt.hash(data.password, 12);
   const user_number = await generateUserNumber();
 
-  const { data: user, error } = await supabase
+  const { data: user, error } = await supabaseAdmin
     .from('users')
     .insert({
       first_name: data.first_name,
@@ -42,8 +43,57 @@ export async function registerUser(data: {
   return { user };
 }
 
-async function loadFullUserById(userId: string): Promise<AuthUser | null> {
-  const { data: user } = await supabase
+/**
+ * PERF: Reads the fully hydrated AuthUser directly from the JWT session.
+ * During login, auth.ts embeds companyRoles and shopRoles into the token,
+ * so we no longer need 3 separate DB round-trips on every requireAuth() call.
+ *
+ * Falls back to fetching from DB if roles are absent from token (e.g., old sessions).
+ */
+export const getAuthUser = cache(async (): Promise<AuthUser | null> => {
+  const session = await getServerSession(authOptions);
+  const sessionUser = session?.user as Record<string, unknown> | undefined;
+  const userId = sessionUser?.id as string | undefined;
+  if (!userId) return null;
+
+  // Fast path: roles already embedded in JWT
+  const companyRolesFromToken = sessionUser?.companyRoles as unknown[] | undefined;
+  const shopRolesFromToken = sessionUser?.shopRoles as unknown[] | undefined;
+
+  if (Array.isArray(companyRolesFromToken) && Array.isArray(shopRolesFromToken)) {
+    // Reconstruct AuthUser from token data — zero DB queries!
+    return {
+      id: userId,
+      email: sessionUser?.email as string,
+      global_role: sessionUser?.globalRole as string,
+      company_id: (sessionUser?.companyId as string | null) ?? null,
+      branch_id: (sessionUser?.branchId as string | null) ?? null,
+      first_name: sessionUser?.firstName as string ?? '',
+      last_name: sessionUser?.lastName as string ?? '',
+      // Fields not stored in JWT — loaded lazily only if needed
+      user_number: (sessionUser?.userNumber as string) || '',
+      phone: null,
+      photo_url: null,
+      has_driving_license: false,
+      birth_date: null,
+      city: null,
+      password_hash: '',
+      created_at: '',
+      updated_at: '',
+      companyRoles: companyRolesFromToken as AuthUser['companyRoles'],
+      shopRoles: shopRolesFromToken as AuthUser['shopRoles'],
+    } as AuthUser;
+  }
+
+  // Slow fallback: old token format — fetch from DB (3 queries)
+  // This runs once after deploy until users re-login with the new JWT format.
+  console.warn('[auth.service] JWT missing roles — falling back to DB fetch. User should re-login.');
+  return loadFullUserById(userId);
+});
+
+/** Private: only used as fallback for old JWT tokens */
+const loadFullUserById = cache(async (userId: string): Promise<AuthUser | null> => {
+  const { data: user } = await supabaseAdmin
     .from('users')
     .select('*')
     .eq('id', userId)
@@ -51,40 +101,23 @@ async function loadFullUserById(userId: string): Promise<AuthUser | null> {
 
   if (!user) return null;
 
-  const { data: companyRoles } = await supabase
-    .from('user_company_roles')
-    .select('*, company:companies(*), branch:branches(*)')
-    .eq('user_id', user.id);
-
-  const { data: shopRoles } = await supabase
-    .from('user_shop_roles')
-    .select('*, shop:shops(*)')
-    .eq('user_id', user.id);
+  const [{ data: companyRoles }, { data: shopRoles }] = await Promise.all([
+    supabaseAdmin
+      .from('user_company_roles')
+      .select('*, company:companies(*), branch:branches(*)')
+      .eq('user_id', user.id),
+    supabaseAdmin
+      .from('user_shop_roles')
+      .select('*, shop:shops(*)')
+      .eq('user_id', user.id),
+  ]);
 
   return {
     ...user,
     companyRoles: companyRoles || [],
     shopRoles: shopRoles || [],
   };
-}
-
-/**
- * Pobiera zalogowanego użytkownika z sesji NextAuth i ładuje pełne dane (role, firmy, sklepy) z Supabase.
- * Jawnie przekazujemy req z next/headers, żeby sesja była dostępna w Server Actions.
- */
-export async function getAuthUser(): Promise<AuthUser | null> {
-  const { cookies, headers } = await import('next/headers');
-  const [headersList, cookieStore] = await Promise.all([headers(), cookies()]);
-  const req = {
-    headers: Object.fromEntries(headersList.entries()),
-    cookies: Object.fromEntries(cookieStore.getAll().map((c: any) => [c.name, c.value])),
-  };
-  const res = { getHeader: () => {}, setCookie: () => {}, setHeader: () => {} };
-  const session = await getServerSession(req as never, res as never, authOptions);
-  const userId = (session?.user as { id?: string } | undefined)?.id;
-  if (!userId) return null;
-  return loadFullUserById(userId);
-}
+});
 
 /** Wymusza zalogowanie; rzuca błąd, jeśli brak sesji. */
 export async function requireAuth(): Promise<AuthUser> {
@@ -95,7 +128,7 @@ export async function requireAuth(): Promise<AuthUser> {
 
 /**
  * Lżejsza walidacja sesji do read-only akcji, gdzie nie potrzebujemy pełnych ról.
- * Unika dodatkowych zapytań do users/user_company_roles/user_shop_roles.
+ * Korzysta bezpośrednio z sessji NextAuth — zero zapytań do DB.
  */
 export async function requireAuthSession(): Promise<{ id: string; globalRole?: string }> {
   const session = await getServerSession(authOptions);

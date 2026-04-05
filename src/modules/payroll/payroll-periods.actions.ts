@@ -1,4 +1,4 @@
-'use server';
+﻿'use server';
 
 import { supabaseAdmin } from '@/lib/supabase';
 import { requireAuth } from '@/modules/auth/auth.service';
@@ -26,7 +26,7 @@ function assertPayrollViewer(params: {
     shopId && authUser.shopRoles?.some((r: { role?: string; shop_id?: string }) => r.role === 'ADMIN' && r.shop_id === shopId);
 
   if (!isSuper && !isCompanyAdmin && !isBranchAdmin && !isShopAdmin) {
-    throw new Error('Brak uprawnień');
+    throw new Error('Brak uprawnieĹ„');
   }
 }
 
@@ -135,7 +135,7 @@ export async function recomputePayrollRollupAction(params: {
   if (error || !period) throw new Error(error?.message ?? 'Okres nie znaleziony');
 
   if (period.status === 'CLOSED') {
-    throw new Error('Okres jest zamknięty — nie można przeliczyć');
+    throw new Error('Okres jest zamkniÄ™ty â€” nie moĹĽna przeliczyÄ‡');
   }
 
   const stats = await recomputePayrollRollup(supabaseAdmin, period as PayrollPeriodRow);

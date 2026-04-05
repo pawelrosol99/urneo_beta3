@@ -14,6 +14,23 @@ export function FuneralsWidget({ branchId }: Props) {
 
   useEffect(() => {
     loadTodayFunerals();
+    
+    // Supabase Realtime Subscription
+    const channel = supabase
+      .channel(`public:funerals:${branchId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'funerals', filter: `branch_id=eq.${branchId}` },
+        () => {
+          loadTodayFunerals(); // Refetch today's funerals on any change
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId]);
 
   async function loadTodayFunerals() {

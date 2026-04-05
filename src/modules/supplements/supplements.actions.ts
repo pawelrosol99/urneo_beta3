@@ -1,7 +1,7 @@
-'use server';
+﻿'use server';
 
 import { getAuthUser, requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 
 // Typy
 export interface PaySupplement {
@@ -64,7 +64,7 @@ export async function addPaySupplementAction(data: { name: string; amount: numbe
   const authUser = await requireAuth();
   
   if (!data.name.trim()) throw new Error('Nazwa jest wymagana');
-  if (isNaN(data.amount) || data.amount < 0) throw new Error('Nieprawidłowa kwota');
+  if (isNaN(data.amount) || data.amount < 0) throw new Error('NieprawidĹ‚owa kwota');
 
   const { data: inserted, error } = await supabase
     .from('pay_supplements')
@@ -85,7 +85,7 @@ export async function updatePaySupplementAction(id: string, data: { name: string
   const authUser = await requireAuth();
 
   if (!data.name.trim()) throw new Error('Nazwa jest wymagana');
-  if (isNaN(data.amount) || data.amount < 0) throw new Error('Nieprawidłowa kwota');
+  if (isNaN(data.amount) || data.amount < 0) throw new Error('NieprawidĹ‚owa kwota');
 
   const { data: updated, error } = await supabase
     .from('pay_supplements')

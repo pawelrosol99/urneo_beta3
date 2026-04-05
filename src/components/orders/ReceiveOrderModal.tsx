@@ -100,17 +100,17 @@ export function ReceiveOrderModal({ order, open, onClose, onReceived }: ReceiveO
                   className={[
                     'flex items-center justify-between p-3 rounded-xl border-2 cursor-pointer transition-all',
                     verified
-                      ? 'border-green-300 bg-green-50/70 dark:border-green-700 dark:bg-green-950/50'
+                      ? 'border-primary bg-primary/5 dark:border-green-700 dark:bg-primary/5'
                       : 'border-border bg-card hover:bg-muted/30',
                   ].join(' ')}
                 >
                   <div className="flex items-center gap-3">
                     {verified
-                      ? <CheckCircle className="w-5 h-5 text-green-500 shrink-0" />
+                      ? <CheckCircle className="w-5 h-5 text-primary shrink-0" />
                       : <Circle className="w-5 h-5 text-muted-foreground/40 shrink-0" />
                     }
                     <div>
-                      <p className={['text-sm font-medium', verified ? 'text-green-700 dark:text-green-300' : 'text-foreground'].join(' ')}>
+                      <p className={['text-sm font-medium', verified ? 'text-primary dark:text-green-300' : 'text-foreground'].join(' ')}>
                         {item.product_name_snapshot}
                       </p>
                       <p className="text-xs text-muted-foreground">{item.product_number_snapshot}</p>

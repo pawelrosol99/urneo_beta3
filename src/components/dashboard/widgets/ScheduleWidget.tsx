@@ -15,11 +15,29 @@ export function ScheduleWidget({ branchId, shopId }: Props) {
 
   useEffect(() => {
     loadTodayShifts();
+    
+    // Supabase Realtime Subscription
+    const channel = supabase
+      .channel(`public:schedules:${branchId || shopId || 'all'}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'schedules' },
+        () => {
+          loadTodayShifts(); // Refetch shifts on any change
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId, shopId]);
 
   async function loadTodayShifts() {
     try {
-      const today = new Date().toISOString().split('T')[0];
+      // SECURITY FIX: Calculate 'today' based on Europe/Warsaw timezone to avoid fetching yesterday's data after midnight UTC
+      const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
       let q = supabase
         .from('schedules')
         .select('*, user:users(id, first_name, last_name, photo_url)')
@@ -74,8 +92,8 @@ export function ScheduleWidget({ branchId, shopId }: Props) {
               </div>
               <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-md uppercase border ${
                 shift.type === 'VACATION' ? 'bg-orange-500/10 text-orange-600 border-orange-200' :
-                shift.type === 'SICK_LEAVE' ? 'bg-red-500/10 text-red-600 border-red-200' :
-                'bg-emerald-500/10 text-emerald-600 border-emerald-200'
+                shift.type === 'SICK_LEAVE' ? 'bg-destructive/ text-destructive border-destructive' :
+                'bg-primary/ text-primary border-primary'
               }`}>
                 {shift.type === 'WORK' ? 'PRACA' : shift.type === 'VACATION' ? 'URLOP' : 'L4'}
               </span>

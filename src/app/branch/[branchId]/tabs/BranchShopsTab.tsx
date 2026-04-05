@@ -99,10 +99,10 @@ export function BranchShopsTab({
                   <div
                     className={[
                       'w-11 h-11 rounded-xl flex items-center justify-center',
-                      active ? 'bg-green-500/15 border border-green-500/25' : 'bg-green-500/10 border border-transparent',
+                      active ? 'bg-primary/ border border-primary' : 'bg-primary/ border border-transparent',
                     ].join(' ')}
                   >
-                    <Store className="w-5 h-5 text-green-600 dark:text-green-400" />
+                    <Store className="w-5 h-5 text-primary dark:text-primary" />
                   </div>
                   <span className="text-[10px] font-medium text-foreground text-center line-clamp-2 max-w-[5.5rem] leading-tight">
                     {shop.name}

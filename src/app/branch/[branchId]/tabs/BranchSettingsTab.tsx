@@ -64,6 +64,8 @@ const CrematoriumSettingsSubView = dynamic<any>(
   { loading: () => <div className="h-40 w-full animate-pulse bg-muted rounded-3xl" /> }
 );
 
+import { useAuth } from '@/contexts/AuthContext';
+
 /** Poziom 1: Ustawienia oddziału | Dokumenty | Motywy */
 type PrimarySettingsTab = 'unit' | 'partners' | 'documents' | 'themes';
 
@@ -102,29 +104,42 @@ export function BranchSettingsTab({
   const [primaryTab, setPrimaryTab] = useState<PrimarySettingsTab>('unit');
   const [unitSubTab, setUnitSubTab] = useState<UnitSubTab>('branch_data');
 
+  const { user } = useAuth();
   const showThemes = themeControl === 'per_user';
+  
+  const myRole = user?.companyRoles?.find(r => r.branch_id === branchId) || user?.companyRoles?.find(r => !r.branch_id && r.company_id === branch.company_id);
+  const isSuperAdmin = user?.global_role === 'SUPERADMIN';
+  const rolePermissions = (myRole as any)?.permissions || {};
 
-  const primaryTabs: { id: PrimarySettingsTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'unit', label: 'Ustawienia oddziału', icon: <Building2 className="w-3.5 h-3.5" /> },
-    { id: 'partners', label: 'Firmy współpracujące', icon: <Building2 className="w-3.5 h-3.5" /> },
-    { id: 'documents', label: 'Dokumenty', icon: <FileText className="w-3.5 h-3.5" /> },
-    ...(showThemes ? [{ id: 'themes' as PrimarySettingsTab, label: 'Motywy', icon: <Palette className="w-3.5 h-3.5" /> }] : []),
-  ];
+  const canView = (key: string) => {
+    if (isSuperAdmin || myRole?.role === 'ADMIN') return true;
+    if (!rolePermissions[key]) return true;
+    return rolePermissions[key] !== 'NO_ACCESS';
+  };
 
-  const unitSubTabs: { id: UnitSubTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'branch_data', label: 'Dane oddziału', icon: <Contact className="w-3.5 h-3.5" /> },
-    { id: 'categories', label: 'Magazyn i kategorie', icon: <Tag className="w-3.5 h-3.5" /> },
-    { id: 'supplements', label: 'Dodatki płacowe', icon: <Banknote className="w-3.5 h-3.5" /> },
-    { id: 'fleet', label: 'Flota', icon: <Car className="w-3.5 h-3.5" /> },
-    { id: 'checklists', label: 'Check lista', icon: <ClipboardList className="w-3.5 h-3.5" /> },
-    { id: 'other', label: 'Inne', icon: <MoreHorizontal className="w-3.5 h-3.5" /> },
-    ...(isAdmin
-      ? [{ id: 'shift_schemes' as UnitSubTab, label: 'Schematy zmian', icon: <CalendarClock className="w-3.5 h-3.5" /> }]
-      : []),
-    ...(branch.is_crematorium 
-      ? [{ id: 'crematorium' as UnitSubTab, label: 'Krematorium', icon: <Flame className="w-3.5 h-3.5" /> }]
-      : []),
+  const primaryTabsConfig = [
+    { id: 'unit' as PrimarySettingsTab, label: 'Ustawienia oddziału', icon: <Building2 className="w-3.5 h-3.5" />, rule: true },
+    { id: 'partners' as PrimarySettingsTab, label: 'Firmy współpracujące', icon: <Building2 className="w-3.5 h-3.5" />, rule: canView('partners') },
+    { id: 'documents' as PrimarySettingsTab, label: 'Dokumenty', icon: <FileText className="w-3.5 h-3.5" />, rule: canView('documents') },
+    { id: 'themes' as PrimarySettingsTab, label: 'Motywy', icon: <Palette className="w-3.5 h-3.5" />, rule: showThemes },
   ];
+  const primaryTabs = primaryTabsConfig.filter(t => t.rule);
+
+  const branchType = (branch as any).branch_type ?? (branch.is_crematorium ? 'KREMATORIUM' : 'FIRMA');
+  const hasCrematoriumSettings = branchType === 'KREMATORIUM' || branchType === 'FIRMA_KREMATORIUM';
+
+  const unitSubTabsConfig = [
+    { id: 'branch_data' as UnitSubTab, label: 'Dane oddziału', icon: <Contact className="w-3.5 h-3.5" />, rule: canView('settings_branch') },
+    { id: 'categories' as UnitSubTab, label: 'Magazyn i kategorie', icon: <Tag className="w-3.5 h-3.5" />, rule: canView('settings_warehouse') },
+    { id: 'supplements' as UnitSubTab, label: 'Dodatki płacowe', icon: <Banknote className="w-3.5 h-3.5" />, rule: canView('settings_supplements') },
+    { id: 'fleet' as UnitSubTab, label: 'Flota', icon: <Car className="w-3.5 h-3.5" />, rule: canView('settings_fleet') },
+    { id: 'checklists' as UnitSubTab, label: 'Check lista', icon: <ClipboardList className="w-3.5 h-3.5" />, rule: canView('settings_checklist') },
+    { id: 'other' as UnitSubTab, label: 'Inne', icon: <MoreHorizontal className="w-3.5 h-3.5" />, rule: canView('settings_other') },
+    { id: 'shift_schemes' as UnitSubTab, label: 'Schematy zmian', icon: <CalendarClock className="w-3.5 h-3.5" />, rule: isAdmin && canView('settings_shifts') },
+    { id: 'crematorium' as UnitSubTab, label: 'Krematorium', icon: <Flame className="w-3.5 h-3.5" />, rule: hasCrematoriumSettings },
+  ];
+  const unitSubTabs = unitSubTabsConfig.filter(t => t.rule);
+
 
   return (
     <div className="flex flex-col gap-5">

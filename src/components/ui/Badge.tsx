@@ -26,8 +26,8 @@ const variantClasses: Record<BadgeVariant, string> = {
   primary:     'bg-primary/10 text-primary border border-primary/20',
   secondary:   'bg-secondary text-secondary-foreground border border-border/40',
   gray:        'bg-muted/50 text-muted-foreground border border-border/40',
-  success:     'bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20',
-  green:       'bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20',
+  success:     'bg-primary/ text-primary dark:text-primary border border-primary',
+  green:       'bg-primary/ text-primary dark:text-primary border border-primary',
   warning:     'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',
   orange:      'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20',
   info:        'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20',
@@ -40,13 +40,13 @@ const dotClasses: Record<BadgeVariant, string> = {
   primary:     'bg-primary',
   secondary:   'bg-secondary-foreground',
   gray:        'bg-muted-foreground',
-  success:     'bg-green-600 dark:bg-green-400',
-  green:       'bg-green-600 dark:bg-green-400',
+  success:     'bg-primary dark:bg-primary',
+  green:       'bg-primary dark:bg-primary',
   warning:     'bg-amber-600 dark:bg-amber-400',
   orange:      'bg-amber-600 dark:bg-amber-400',
   info:        'bg-blue-600 dark:bg-blue-400',
   destructive: 'bg-destructive',
-  red:         'bg-red-600 dark:bg-red-400',
+  red:         'bg-destructive dark:bg-destructive',
 };
 
 export function Badge({ children, variant = 'default', className = '', dot = false, style }: BadgeProps) {

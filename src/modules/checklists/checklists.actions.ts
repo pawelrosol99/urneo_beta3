@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 
 // Typy
 export interface ChecklistItem {
@@ -58,8 +58,8 @@ export async function getBranchChecklistsAction(branchId: string): Promise<Check
   const authUser = await requireAuth();
 
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnieĹ„');
 
   const { data, error } = await supabase
     .from('branch_checklists')
@@ -69,7 +69,7 @@ export async function getBranchChecklistsAction(branchId: string): Promise<Check
 
   if (error) throw new Error(error.message);
   
-  return (data ?? []).map((c) => ({
+  return (data ?? []).map((c: any) => ({
     ...c,
     items: (c.items ?? []).sort((a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order),
   }));
@@ -79,8 +79,8 @@ export async function createChecklistAction(branchId: string, name: string) {
   const authUser = await requireAuth();
   
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnieĹ„');
 
   const cleanName = name.trim();
   if (!cleanName) throw new Error('Nazwa jest wymagana');
@@ -112,7 +112,7 @@ export async function createChecklistAction(branchId: string, name: string) {
 
 export async function updateChecklistNameAction(checklistId: string, name: string) {
   const authUser = await requireAuth();
-  if (!(await verifyChecklistAccess(authUser, checklistId))) throw new Error('Brak uprawnień');
+  if (!(await verifyChecklistAccess(authUser, checklistId))) throw new Error('Brak uprawnieĹ„');
 
   const cleanName = name.trim();
   if (!cleanName) throw new Error('Nazwa jest wymagana');
@@ -130,7 +130,7 @@ export async function updateChecklistNameAction(checklistId: string, name: strin
 
 export async function deleteChecklistAction(checklistId: string) {
   const authUser = await requireAuth();
-  if (!(await verifyChecklistAccess(authUser, checklistId))) throw new Error('Brak uprawnień');
+  if (!(await verifyChecklistAccess(authUser, checklistId))) throw new Error('Brak uprawnieĹ„');
 
   const { error } = await supabase.from('branch_checklists').delete().eq('id', checklistId);
   if (error) throw new Error(error.message);
@@ -138,10 +138,10 @@ export async function deleteChecklistAction(checklistId: string) {
 
 export async function addChecklistItemAction(checklistId: string, content: string) {
   const authUser = await requireAuth();
-  if (!(await verifyChecklistAccess(authUser, checklistId))) throw new Error('Brak uprawnień');
+  if (!(await verifyChecklistAccess(authUser, checklistId))) throw new Error('Brak uprawnieĹ„');
 
   const cleanContent = content.trim();
-  if (!cleanContent) throw new Error('Treść pozycji jest wymagana');
+  if (!cleanContent) throw new Error('TreĹ›Ä‡ pozycji jest wymagana');
 
   const { data: maxOrder } = await supabase
     .from('branch_checklist_items')
@@ -164,10 +164,10 @@ export async function addChecklistItemAction(checklistId: string, content: strin
 
 export async function updateChecklistItemAction(itemId: string, content: string) {
   const authUser = await requireAuth();
-  if (!(await verifyItemAccess(authUser, itemId))) throw new Error('Brak uprawnień');
+  if (!(await verifyItemAccess(authUser, itemId))) throw new Error('Brak uprawnieĹ„');
 
   const cleanContent = content.trim();
-  if (!cleanContent) throw new Error('Treść pozycji jest wymagana');
+  if (!cleanContent) throw new Error('TreĹ›Ä‡ pozycji jest wymagana');
 
   const { data, error } = await supabase
     .from('branch_checklist_items')
@@ -182,7 +182,7 @@ export async function updateChecklistItemAction(itemId: string, content: string)
 
 export async function deleteChecklistItemAction(itemId: string) {
   const authUser = await requireAuth();
-  if (!(await verifyItemAccess(authUser, itemId))) throw new Error('Brak uprawnień');
+  if (!(await verifyItemAccess(authUser, itemId))) throw new Error('Brak uprawnieĹ„');
 
   const { error } = await supabase.from('branch_checklist_items').delete().eq('id', itemId);
   if (error) throw new Error(error.message);

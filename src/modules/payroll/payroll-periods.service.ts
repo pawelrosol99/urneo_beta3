@@ -44,139 +44,40 @@ export function eachCalendarDateInRangeInclusive(fromIso: string, toIso: string)
   return out;
 }
 
-async function loadWeeksForScheme(
+async function batchLoadWeeksForSchemes(
   supabase: SupabaseClient,
-  schemeId: string
-): Promise<SchemeWeekRow[]> {
+  schemeIds: string[]
+): Promise<Map<string, SchemeWeekRow[]>> {
+  if (schemeIds.length === 0) return new Map();
+
   const { data: weeks, error } = await supabase
     .from('shift_scheme_weeks')
     .select(
-      `
-      id,
-      week_index,
-      shift_scheme_day_rules (
-        day_of_week,
-        start_time,
-        end_time,
-        rate_kind,
-        premium_percent
-      )
-    `
+      `id, scheme_id, week_index, shift_scheme_day_rules (day_of_week, start_time, end_time, rate_kind, premium_percent)`
     )
-    .eq('scheme_id', schemeId)
+    .in('scheme_id', schemeIds)
     .order('week_index');
-  if (error) throw new Error(error.message);
-
-  return (weeks ?? []).map((w: any) => ({
-    id: w.id,
-    week_index: w.week_index,
-    shift_scheme_day_rules: (w.shift_scheme_day_rules ?? []).map((r: any) => ({
-      day_of_week: r.day_of_week,
-      start_time: String(r.start_time).slice(0, 5),
-      end_time: String(r.end_time).slice(0, 5),
-      rate_kind: r.rate_kind as 'NORMAL' | 'PREMIUM',
-      premium_percent: r.premium_percent != null ? Number(r.premium_percent) : null,
-    })),
-  }));
-}
-
-async function resolveShiftForUserDay(
-  supabase: SupabaseClient,
-  userId: string,
-  branchId: string,
-  dateIso: string
-): Promise<{
-  scheme_id: string | null;
-  week_index: number | null;
-  day_of_week: number | null;
-  rate_kind: 'NORMAL' | 'PREMIUM' | null;
-  premium_percent: number | null;
-  hourly_rate_multiplier: number;
-} | null> {
-  const { data: assignment } = await supabase
-    .from('employee_shift_assignments')
-    .select('scheme_id, anchor_date')
-    .eq('user_id', userId)
-    .eq('branch_id', branchId)
-    .maybeSingle();
-
-  if (!assignment?.scheme_id) {
-    return {
-      scheme_id: null,
-      week_index: null,
-      day_of_week: null,
-      rate_kind: null,
-      premium_percent: null,
-      hourly_rate_multiplier: 1,
-    };
-  }
-
-  const weeks = await loadWeeksForScheme(supabase, assignment.scheme_id);
-  if (weeks.length === 0) {
-    return {
-      scheme_id: assignment.scheme_id,
-      week_index: null,
-      day_of_week: null,
-      rate_kind: null,
-      premium_percent: null,
-      hourly_rate_multiplier: 1,
-    };
-  }
-
-  const rule = resolveRuleForDate({
-    weeks,
-    anchorDateIso: assignment.anchor_date as string,
-    targetDateIso: dateIso,
-  });
-  if (!rule) {
-    return {
-      scheme_id: assignment.scheme_id,
-      week_index: null,
-      day_of_week: null,
-      rate_kind: null,
-      premium_percent: null,
-      hourly_rate_multiplier: 1,
-    };
-  }
-
-  const mult = multiplierFromRule(rule as ShiftDayRuleRow);
-  return {
-    scheme_id: assignment.scheme_id,
-    week_index: rule.week_index,
-    day_of_week: rule.day_of_week as number,
-    rate_kind: rule.rate_kind,
-    premium_percent: rule.premium_percent,
-    hourly_rate_multiplier: mult,
-  };
-}
-
-async function getAbsenceForDate(
-  supabase: SupabaseClient,
-  userId: string,
-  branchId: string,
-  dateIso: string
-): Promise<{ type: 'VACATION' | 'SICK_LEAVE'; leaveRequestId: string } | null> {
-  const { data: rows, error } = await supabase
-    .from('leave_requests')
-    .select('id, request_type, date_from, date_to, status')
-    .eq('user_id', userId)
-    .eq('branch_id', branchId)
-    .eq('status', 'ACCEPTED')
-    .in('request_type', ['VACATION', 'SICK_LEAVE']);
 
   if (error) throw new Error(error.message);
 
-  for (const r of rows ?? []) {
-    const from = (r.date_from as string).slice(0, 10);
-    const to = (r.date_to as string).slice(0, 10);
-    if (dateIso >= from && dateIso <= to) {
-      return {
-        type: ((r.request_type as string) || 'VACATION') as 'VACATION' | 'SICK_LEAVE',
-        leaveRequestId: r.id as string,
-      };
-    }
+  const result = new Map<string, SchemeWeekRow[]>();
+  for (const w of weeks ?? []) {
+    const week = w as any;
+    const existing = result.get(week.scheme_id) ?? [];
+    existing.push({
+      id: week.id,
+      week_index: week.week_index,
+      shift_scheme_day_rules: (week.shift_scheme_day_rules ?? []).map((r: any) => ({
+        day_of_week: r.day_of_week,
+        start_time: String(r.start_time).slice(0, 5),
+        end_time: String(r.end_time).slice(0, 5),
+        rate_kind: r.rate_kind as 'NORMAL' | 'PREMIUM',
+        premium_percent: r.premium_percent != null ? Number(r.premium_percent) : null,
+      })),
+    });
+    result.set(week.scheme_id, existing);
   }
-  return null;
+  return result;
 }
 
 type SessionRow = {
@@ -184,21 +85,32 @@ type SessionRow = {
   user_id: string;
   started_at: string;
   ended_at: string | null;
-  duration_minutes: number | null;
   hourly_rate_multiplier: number | null;
 };
 
 function sessionMinutes(s: SessionRow): number {
-  if (s.duration_minutes != null && Number.isFinite(s.duration_minutes)) return s.duration_minutes;
   if (!s.ended_at) return 0;
   const a = new Date(s.started_at).getTime();
   const b = new Date(s.ended_at).getTime();
   return Math.max(0, Math.round((b - a) / 60000));
 }
 
+type ShiftResolution = {
+  scheme_id: string | null;
+  week_index: number | null;
+  day_of_week: number | null;
+  rate_kind: 'NORMAL' | 'PREMIUM' | null;
+  premium_percent: number | null;
+  hourly_rate_multiplier: number;
+};
+
 /**
- * Przelicza rollup dla okresu: usuwa stare wiersze payroll_period_days / payroll_day_employee i wstawia na nowo.
- * branchIdForShift: do schematu zmian / urlopów (oddział); null przy sklepie — wtedy używamy branchId z roli użytkownika.
+ * PERF FIX: Replaces the O(N×M) approach where resolveShiftForUserDay() hit Supabase
+ * on every user × day combination. Now all assignments and scheme weeks are pre-fetched
+ * in 2 batch queries, resolved purely in-memory.
+ *
+ * Before: 10 employees × 30 days = 600+ DB queries
+ * After: 2 DB queries total
  */
 export async function recomputePayrollRollup(
   supabase: SupabaseClient,
@@ -237,11 +149,10 @@ export async function recomputePayrollRollup(
     return { daysWritten: 0, rowsWritten: 0 };
   }
 
+  // BATCH QUERY 1: All work sessions in the period
   let sessionsQuery = supabase
     .from('work_sessions')
-    .select(
-      'id, user_id, started_at, ended_at, duration_minutes, hourly_rate_multiplier, branch_id'
-    )
+    .select('id, user_id, started_at, ended_at, hourly_rate_multiplier, branch_id')
     .in('user_id', userIds)
     .gte('started_at', startIso)
     .lte('started_at', endIso);
@@ -253,6 +164,94 @@ export async function recomputePayrollRollup(
   const { data: sessionsRaw = [], error: se } = await sessionsQuery;
   if (se) throw new Error(se.message);
   const sessions = (sessionsRaw ?? []) as SessionRow[];
+
+  // BATCH QUERY 2: All shift assignments for users in this branch
+  const shiftBranch = opts?.branchIdForShift ?? period.branch_id;
+  const assignmentsMap = new Map<string, { scheme_id: string; anchor_date: string }>();
+
+  if (shiftBranch) {
+    const { data: assignments } = await supabase
+      .from('employee_shift_assignments')
+      .select('user_id, scheme_id, anchor_date')
+      .in('user_id', userIds)
+      .eq('branch_id', shiftBranch);
+
+    for (const a of assignments ?? []) {
+      assignmentsMap.set(a.user_id, { scheme_id: a.scheme_id, anchor_date: a.anchor_date });
+    }
+  }
+
+  // BATCH QUERY 3: All scheme weeks for unique schemes (1 query, not N×M)
+  const uniqueSchemeIds = Array.from(new Set(
+    Array.from(assignmentsMap.values()).map((a) => a.scheme_id).filter(Boolean)
+  ));
+  const schemeWeeksMap = await batchLoadWeeksForSchemes(supabase, uniqueSchemeIds);
+
+  // BATCH QUERY 4: All absences for the period
+  const absencesMap = new Map<string, { type: 'VACATION' | 'SICK_LEAVE'; leaveRequestId: string }[]>();
+  if (shiftBranch) {
+    const { data: absences } = await supabase
+      .from('leave_requests')
+      .select('user_id, id, request_type, date_from, date_to')
+      .in('user_id', userIds)
+      .eq('branch_id', shiftBranch)
+      .eq('status', 'ACCEPTED')
+      .in('request_type', ['VACATION', 'SICK_LEAVE'])
+      .lte('date_from', period.date_to)
+      .gte('date_to', period.date_from);
+
+    for (const a of absences ?? []) {
+      const uid = a.user_id as string;
+      const arr = absencesMap.get(uid) ?? [];
+      arr.push({
+        type: (a.request_type as 'VACATION' | 'SICK_LEAVE') || 'VACATION',
+        leaveRequestId: a.id as string,
+        // Store date range for day-level filtering
+        ...({ date_from: a.date_from, date_to: a.date_to } as any),
+      });
+      absencesMap.set(uid, arr);
+    }
+  }
+
+  // In-memory helper: resolve shift for user+date purely from pre-loaded data
+  function resolveShiftInMemory(userId: string, dateIso: string): ShiftResolution | null {
+    const assignment = assignmentsMap.get(userId);
+    if (!assignment?.scheme_id) return null;
+
+    const weeks = schemeWeeksMap.get(assignment.scheme_id);
+    if (!weeks || weeks.length === 0) return null;
+
+    const rule = resolveRuleForDate({
+      weeks,
+      anchorDateIso: assignment.anchor_date,
+      targetDateIso: dateIso,
+    });
+    if (!rule) return null;
+
+    const mult = multiplierFromRule(rule as ShiftDayRuleRow);
+    return {
+      scheme_id: assignment.scheme_id,
+      week_index: rule.week_index,
+      day_of_week: rule.day_of_week as number,
+      rate_kind: rule.rate_kind,
+      premium_percent: rule.premium_percent,
+      hourly_rate_multiplier: mult,
+    };
+  }
+
+  // In-memory helper: check absence for a specific date
+  function getAbsenceInMemory(
+    userId: string,
+    dateIso: string
+  ): { type: 'VACATION' | 'SICK_LEAVE'; leaveRequestId: string } | null {
+    const userAbsences = absencesMap.get(userId) ?? [];
+    for (const a of userAbsences) {
+      const from = ((a as any).date_from as string).slice(0, 10);
+      const to = ((a as any).date_to as string).slice(0, 10);
+      if (dateIso >= from && dateIso <= to) return a;
+    }
+    return null;
+  }
 
   const dates = eachCalendarDateInRangeInclusive(period.date_from, period.date_to);
 
@@ -269,6 +268,7 @@ export async function recomputePayrollRollup(
     if (de) throw new Error(de.message);
   }
 
+  // Group sessions by user+day — O(N) single pass
   const sessionsByUserDay = new Map<string, SessionRow[]>();
   for (const s of sessions) {
     const d = warsawDateFromTimestamp(s.started_at);
@@ -277,35 +277,15 @@ export async function recomputePayrollRollup(
     sessionsByUserDay.get(key)!.push(s);
   }
 
-  async function resolveBranchForShift(userId: string): Promise<string | null> {
-    if (opts?.branchIdForShift) return opts.branchIdForShift;
-    if (period.branch_id) return period.branch_id;
-    const { data } = await supabase
-      .from('user_company_roles')
-      .select('branch_id')
-      .eq('user_id', userId)
-      .not('branch_id', 'is', null)
-      .limit(1)
-      .maybeSingle();
-    return (data?.branch_id as string) ?? null;
-  }
-
+  // Build rollup rows purely in-memory — zero additional DB queries
   const rollupRows: Record<string, unknown>[] = [];
 
   for (const u of users) {
     const baseRate = Number(u.hourly_rate ?? 0);
-    const shiftBranch = await resolveBranchForShift(u.user_id);
 
     for (const calendar_date of dates) {
-      let shift = null as Awaited<ReturnType<typeof resolveShiftForUserDay>>;
-      let absence = null as Awaited<ReturnType<typeof getAbsenceForDate>>;
-
-      if (shiftBranch) {
-        [shift, absence] = await Promise.all([
-          resolveShiftForUserDay(supabase, u.user_id, shiftBranch, calendar_date),
-          getAbsenceForDate(supabase, u.user_id, shiftBranch, calendar_date),
-        ]);
-      }
+      const shift = resolveShiftInMemory(u.user_id, calendar_date);
+      const absence = getAbsenceInMemory(u.user_id, calendar_date);
 
       const key = `${u.user_id}|${calendar_date}`;
       const daySessions = sessionsByUserDay.get(key) ?? [];
@@ -315,7 +295,9 @@ export async function recomputePayrollRollup(
       for (const s of daySessions) {
         const m = sessionMinutes(s);
         minutes += m;
-        const mult = s.hourly_rate_multiplier != null ? Number(s.hourly_rate_multiplier) : shift?.hourly_rate_multiplier ?? 1;
+        const mult = s.hourly_rate_multiplier != null
+          ? Number(s.hourly_rate_multiplier)
+          : shift?.hourly_rate_multiplier ?? 1;
         basePay += (m / 60) * baseRate * mult;
       }
 

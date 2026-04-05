@@ -32,7 +32,7 @@ export async function getSchedulesAction(params: {
   if (error) {
     if (isSchedulesTableMissing(error)) {
       console.warn(
-        '[schedules] Tabela public.schedules nie istnieje w bazie — uruchom migrację supabase/migrations/20260322031834_add_schedules_and_advances.sql'
+        '[schedules] Tabela public.schedules nie istnieje w bazie â€” uruchom migracjÄ™ supabase/migrations/20260322031834_add_schedules_and_advances.sql'
       );
       return [] as Schedule[];
     }
@@ -61,7 +61,33 @@ export async function upsertScheduleAction(data: {
 
   // Users can't edit their own schedule unless they are admins.
   if (!isSuper && !isCompanyAdmin && !isBranchAdmin && !isShopAdmin) {
-    throw new Error('Brak uprawnień do edycji grafiku');
+    throw new Error('Brak uprawnieĹ„ do edycji grafiku');
+  }
+
+  // SECURITY FIX: Tenant Isolation verification
+  if (!isSuper) {
+    const adminCompanyIds = Array.from(new Set([
+      ...authUser.companyRoles.map((r: any) => r.company_id),
+      ...(authUser.shopRoles || []).map((r: any) => r.company_id)
+    ]));
+
+    if (adminCompanyIds.length > 0) {
+      const [{ data: targetCompanyRoles }, { data: targetShopRoles }] = await Promise.all([
+        supabaseAdmin.from('user_company_roles').select('company_id').eq('user_id', data.userId),
+        supabaseAdmin.from('user_shop_roles').select('company_id').eq('user_id', data.userId)
+      ]);
+
+      const targetCompanies = new Set([
+        ...(targetCompanyRoles || []).map((r: any) => r.company_id),
+        ...(targetShopRoles || []).map((r: any) => r.company_id)
+      ]);
+
+      const hasSharedCompany = Array.from(targetCompanies).some(cid => adminCompanyIds.includes(cid));
+      
+      if (!hasSharedCompany) {
+        throw new Error('Tenant isolation error: Brak dostępu do przypisania grafiku temu pracownikowi.');
+      }
+    }
   }
   
   const payload = {
@@ -145,7 +171,7 @@ export async function deleteScheduleAction(id: string) {
   const isShopAdmin = schedule.shop_id && authUser.shopRoles.some((r: any) => r.role === 'ADMIN' && r.shop_id === schedule.shop_id);
 
   if (!isSuper && !isCompanyAdmin && !isBranchAdmin && !isShopAdmin) {
-    throw new Error('Brak uprawnień do usuwania');
+    throw new Error('Brak uprawnieĹ„ do usuwania');
   }
 
   const { error } = await supabaseAdmin.from('schedules').delete().eq('id', id);

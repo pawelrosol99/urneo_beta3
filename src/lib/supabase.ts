@@ -21,9 +21,24 @@ function requiredSupabasePublicKey(): string {
   return key;
 }
 
+function requiredSupabaseServiceKey(): string {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!key) {
+    throw new Error(
+      'Missing SUPABASE_SERVICE_ROLE_KEY. Add it to .env.local and restart the dev server. ' +
+      'This key is required for server-side admin operations (supabaseAdmin).'
+    );
+  }
+  return key;
+}
+
 const supabaseUrl = requiredSupabaseUrl();
 const supabaseAnonKey = requiredSupabasePublicKey();
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
+/** Klient publiczny (anon key) – tylko do operacji, gdzie RLS nie jest wymagany */
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-export const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey || supabaseAnonKey);
+
+/** Klient administracyjny (service_role) – omija RLS, używać TYLKO w server actions po weryfikacji uprawnień */
+export const supabaseAdmin = typeof window === 'undefined' 
+  ? createClient(supabaseUrl, requiredSupabaseServiceKey()) 
+  : (null as any);

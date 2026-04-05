@@ -5,6 +5,68 @@ import { createPortal } from 'react-dom';
 import { X, Trash2, ChevronUp, ChevronDown, Type, Image as ImageIcon, Save, Code, Copy, FileUp, ZoomIn, ZoomOut, Palette } from 'lucide-react';
 import type { DocumentTemplateContent, DocumentTemplateLayer } from '@/modules/documents/documents.actions';
 import { toast } from 'sonner';
+import { Star } from 'lucide-react';
+import { getBranchDocumentEditorSettingsAction, updateBranchDocumentEditorSettingsAction } from '@/modules/branches/branches.actions';
+
+const PLACEHOLDERS = [
+  { group: 'Dane Firmy', items: [
+    { label: 'Nazwa firmy', key: '{{firma.nazwa}}' },
+    { label: 'NIP', key: '{{firma.nip}}' },
+    { label: 'Adres (Ulica)', key: '{{firma.ulica}}' },
+    { label: 'Adres (Miasto)', key: '{{firma.miasto}}' },
+    { label: 'Telefon', key: '{{firma.telefon}}' },
+    { label: 'E-mail', key: '{{firma.email}}' },
+    { label: 'Logo', key: '{{firma.logo}}', type: 'image' },
+  ]},
+  { group: 'Dane Oddziału', items: [
+    { label: 'Nazwa oddziału', key: '{{oddzial.nazwa}}' },
+    { label: 'Adres', key: '{{oddzial.adres}}' },
+    { label: 'Telefon', key: '{{oddzial.telefon}}' },
+  ]},
+  { group: 'Zmarły', items: [
+    { label: 'Imię i nazwisko', key: '{{zmarly.imie_nazwisko}}' },
+    { label: 'PESEL', key: '{{zmarly.pesel}}' },
+    { label: 'Urząd Stanu Cyw.', key: '{{zmarly.usc_nazwa}}' },
+    { label: 'Numer aktu zgonu', key: '{{zmarly.numer_aktu_zgonu}}' },
+    { label: 'Miejsce urodzenia', key: '{{zmarly.miejsce_urodzenia}}' },
+    { label: 'Data urodzenia', key: '{{zmarly.data_urodzenia}}' },
+    { label: 'Data śmierci', key: '{{zmarly.data_smierci}}' },
+    { label: 'Miejsce zgonu', key: '{{zmarly.miejsce_zgonu}}' },
+  ]},
+  { group: 'Zleceniodawca (Rodzina)', items: [
+    { label: 'Imię i nazwisko', key: '{{klient.imie_nazwisko}}' },
+    { label: 'PESEL', key: '{{klient.pesel}}' },
+    { label: 'Dowód osobisty', key: '{{klient.dowod_osobisty}}' },
+    { label: 'Adres zam.', key: '{{klient.adres}}' },
+    { label: 'Telefon', key: '{{klient.telefon}}' },
+  ]},
+  { group: 'Pogrzeb', items: [
+    { label: 'Numer pogrzebu', key: '{{pogrzeb.numer}}' },
+    { label: 'Data i godz. mszy', key: '{{pogrzeb.data_godzina_mszy}}' },
+    { label: 'Data i godz. pożegnania', key: '{{pogrzeb.data_godzina_pozegnania}}' },
+    { label: 'Data i godz. wyjazdu', key: '{{pogrzeb.data_godzina_wyjazdu}}' },
+    { label: 'Zasiłek ZUS (Kwota)', key: '{{pogrzeb.kwota_zus}}' },
+    { label: 'Zasiłek ZUS (Status)', key: '{{pogrzeb.status_zus}}' },
+  ]},
+  { group: 'Kremacja', items: [
+    { label: 'Numer kremacji', key: '{{kremacja.numer}}' },
+    { label: 'Planowana data', key: '{{kremacja.data_godzina}}' },
+    { label: 'Czas trwania', key: '{{kremacja.czas_trwania}}' },
+    { label: 'Piec kremacyjny', key: '{{kremacja.piec}}' },
+    { label: 'Uwagi', key: '{{kremacja.uwagi}}' },
+    { label: 'Obecność rodziny', key: '{{kremacja.rodzina_obecna}}' },
+  ]},
+  { group: 'Ogólne i Zamówienia', items: [
+    { label: 'Data dzisiejsza', key: '{{data_dzisiejsza}}' },
+    { label: 'Miejscowość', key: '{{miejscowosc_podpisania}}' },
+    { label: 'Numer zamówienia', key: '{{zamowienie.numer}}' },
+    { label: 'Data ceremonii', key: '{{zamowienie.data_ceremonii}}' },
+    { label: 'Zamówienie brutto', key: '{{zamowienie.suma_brutto}}' },
+    { label: 'Zamówienie netto', key: '{{zamowienie.suma_netto}}' },
+    { label: 'Metoda płatności', key: '{{zamowienie.metoda_platnosci}}' },
+    { label: 'Status płatności', key: '{{zamowienie.status_platnosci}}' },
+  ]}
+];
 
 const SNAP_THRESHOLD = 8;
 const ZOOM_STEP = 0.25;
@@ -29,6 +91,7 @@ const FONT_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32];
 const PRESET_COLORS = ['#000000', '#ffffff', '#ef4444', '#2563eb', '#16a34a', '#6b7280', '#7c3aed', '#ea580c'];
 
 interface Props {
+  branchId?: string | null;
   initialName: string;
   initialOrientation: 'portrait' | 'landscape';
   initialContent: DocumentTemplateContent;
@@ -41,6 +104,7 @@ function generateId() {
 }
 
 export function DocumentEditorModal({
+  branchId,
   initialName,
   initialOrientation,
   initialContent,
@@ -73,6 +137,50 @@ export function DocumentEditorModal({
   const colorDropdownRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef(content);
   const dragStateRef = useRef<{ phase: 'pending' | 'dragging'; layerId: string; offsetX: number; offsetY: number; startX: number; startY: number } | null>(null);
+
+  const [starredPlaceholders, setStarredPlaceholders] = useState<string[]>([]);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+
+  // Loading from Supabase
+  useEffect(() => {
+    if (!branchId) return;
+    let mounted = true;
+    getBranchDocumentEditorSettingsAction(branchId)
+      .then(settings => {
+        if (mounted && settings && Array.isArray(settings.starred_placeholders)) {
+          setStarredPlaceholders(settings.starred_placeholders);
+        }
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, [branchId]);
+
+  const toggleStar = useCallback((key: string) => {
+    const isStarred = starredPlaceholders.includes(key);
+    const next = isStarred ? starredPlaceholders.filter(k => k !== key) : [...starredPlaceholders, key];
+    
+    setStarredPlaceholders(next);
+    
+    if (branchId) {
+      updateBranchDocumentEditorSettingsAction(branchId, { starred_placeholders: next })
+        .catch(() => toast.error('Nie udało się zapisać ulubionych w bazie.'));
+    }
+  }, [branchId, starredPlaceholders]);
+
+  const toggleGroup = (groupName: string) => {
+    setExpandedGroups(prev => ({ ...prev, [groupName]: !prev[groupName] }));
+  };
+
+  const handlePlaceholderClick = (key: string) => {
+    if (document.activeElement?.hasAttribute('contenteditable')) {
+      document.execCommand('insertText', false, key);
+      // Nie wywołujemy toastu, bo kursor jest aktywny i na żywo zobaczą zmianę
+    } else {
+      navigator.clipboard.writeText(key).then(() => {
+        toast.success(`Skopiowano ${key} do schowka`);
+      }).catch(() => toast.error('Nie udało się skopiować'));
+    }
+  };
 
   contentRef.current = content;
 
@@ -553,7 +661,7 @@ export function DocumentEditorModal({
                   </button>
                   <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
                     <button type="button" onClick={() => moveLayer(layer.id, 'down')} className="p-1 px-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors" title="Na wierzch"><ChevronUp className="w-3" /></button>
-                    <button type="button" onClick={() => removeLayer(layer.id)} className="p-1 px-1.5 rounded-lg text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors"><Trash2 className="w-3" /></button>
+                    <button type="button" onClick={() => removeLayer(layer.id)} className="p-1 px-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/ transition-colors"><Trash2 className="w-3" /></button>
                   </div>
                 </div>
               ))}
@@ -581,12 +689,55 @@ export function DocumentEditorModal({
                       height: pageHeight,
                       transform: `scale(${displayScale})`,
                     }}
+                    onDragOver={(e) => {
+                      // Jeśli to placeholder, pozwólmy na domyślny D&D drop
+                      if (e.dataTransfer.types.includes('urneo-placeholder')) {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'copy';
+                      }
+                    }}
+                    onDrop={(e) => {
+                      const data = e.dataTransfer.getData('urneo-placeholder');
+                      if (!data) return;
+                      e.preventDefault();
+                      try {
+                        const { key, type } = JSON.parse(data);
+                        const rect = pageRef.current?.getBoundingClientRect();
+                        if (!rect) return;
+                        
+                        // Omijamy zoom ze skali
+                        const scale = rect.width / pageWidth;
+                        const x = (e.clientX - rect.left) / scale;
+                        const y = (e.clientY - rect.top) / scale;
+                        
+                        const id = generateId();
+                        setContent((prev) => {
+                          const newLayer: DocumentTemplateLayer = {
+                            id,
+                            type: type as 'text' | 'image',
+                            content: type === 'text' ? key : '',
+                            src: type === 'image' ? key : undefined,
+                            x: x,
+                            y: y,
+                            width: type === 'text' ? Math.max(150, key.length * 8) : 200,
+                            height: type === 'text' ? 24 : 100,
+                            zIndex: prev.layers.length,
+                            opacity: 1,
+                          };
+                          return {
+                            ...prev,
+                            layers: [...prev.layers, newLayer].map((l, i) => ({ ...l, zIndex: i })),
+                          };
+                        });
+                        setSelectedLayerId(id);
+                      } catch {}
+                    }}
                   >
-                    {guideLines.v.map((g) => (
-                      <div key={`v-${g}`} className="absolute top-0 bottom-0 w-0.5 bg-red-500/90 pointer-events-none z-[9999]" style={{ left: g }} />
+                    {Array.from(new Set(guideLines.v)).map((g, idx) => (
+                      <div key={`v-${g}-${idx}`} className="absolute top-0 bottom-0 w-0.5 bg-destructive/ pointer-events-none z-[9999]" style={{ left: g }} />
                     ))}
-                    {guideLines.h.map((g) => (
-                      <div key={`h-${g}`} className="absolute left-0 right-0 h-0.5 bg-red-500/90 pointer-events-none z-[9999]" style={{ top: g }} />
+                    {Array.from(new Set(guideLines.h)).map((g, idx) => (
+                      <div key={`h-${g}-${idx}`} className="absolute left-0 right-0 h-0.5 bg-destructive/ pointer-events-none z-[9999]" style={{ top: g }} />
                     ))}
                     {[...content.layers].sort((a, b) => a.zIndex - b.zIndex).map((layer) => (
                       <div
@@ -631,7 +782,14 @@ export function DocumentEditorModal({
                           </div>
                         ) : (
                           layer.src ? (
-                            <img src={layer.src} alt="" className="w-full h-full object-contain pointer-events-none" draggable={false} />
+                            layer.src.startsWith('{{') ? (
+                              <div className="w-full h-full border border-dashed border-primary/50 bg-primary/5 flex flex-col items-center justify-center text-xs text-muted-foreground p-2 break-all text-center">
+                                <ImageIcon className="w-6 h-6 mb-1.5 opacity-40 text-primary" />
+                                <span>{layer.src}</span>
+                              </div>
+                            ) : (
+                              <img src={layer.src} alt="" className="w-full h-full object-contain pointer-events-none" draggable={false} />
+                            )
                           ) : (
                             <div className="w-full h-full bg-zinc-200 flex items-center justify-center text-xs text-muted-foreground cursor-move">Obraz</div>
                           )
@@ -680,10 +838,87 @@ export function DocumentEditorModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground bg-muted/10">
-                    Wybierz warstwę
+                  <div className="shrink-0 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground bg-muted/10">
+                    Wybierz warstwę, aby edytować jej parametry.
                   </div>
                 )}
+
+                <div className="mt-6 flex-1 flex flex-col min-h-0 bg-muted/10 rounded-xl overflow-hidden border border-border">
+                  <div className="bg-muted p-2.5 border-b border-border flex items-center justify-between">
+                    <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Placeholdery (Zmienne)</p>
+                  </div>
+                  <div className="flex-1 overflow-y-auto p-2 space-y-3">
+                    {/* Ulubione */}
+                    {starredPlaceholders.length > 0 && (
+                      <div>
+                        <button type="button" onClick={() => toggleGroup('ulubione')} className="flex items-center justify-between w-full p-1.5 rounded-lg hover:bg-muted text-left">
+                          <span className="text-xs font-semibold text-foreground flex items-center gap-1.5"><Star className="w-3.5 h-3.5 fill-yellow-500 text-yellow-500" /> Ulubione</span>
+                          {expandedGroups['ulubione'] !== false ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        </button>
+                        {expandedGroups['ulubione'] !== false && (
+                          <div className="mt-1 flex flex-col gap-0.5 px-2">
+                            {starredPlaceholders.map(k => {
+                              const item = PLACEHOLDERS.flatMap(g => g.items).find(i => i.key === k);
+                              return (
+                                <div 
+                                  key={`fav-${k}`} 
+                                  className="group flex items-center justify-between py-1 px-2 rounded-md hover:bg-muted/50 cursor-grab active:cursor-grabbing"
+                                  draggable
+                                  onDragStart={(e) => {
+                                    e.dataTransfer.setData('urneo-placeholder', JSON.stringify({ key: k, type: item?.type || 'text' }));
+                                    e.dataTransfer.effectAllowed = 'copy';
+                                  }}
+                                >
+                                  <button type="button" onClick={() => handlePlaceholderClick(k)} className="flex-1 text-left min-w-0" title="Kliknij by wstawić lub Przeciągnij">
+                                    <div className="text-[11px] font-medium text-foreground truncate">{item?.label || k}</div>
+                                    <div className="text-[9px] text-muted-foreground font-mono truncate">{k}</div>
+                                  </button>
+                                  <button type="button" onClick={() => toggleStar(k)} className="p-1 opacity-0 group-hover:opacity-100"><Star className="w-3 h-3 fill-yellow-500 text-yellow-500" /></button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Zwykłe grupy */}
+                    {PLACEHOLDERS.map((group) => (
+                      <div key={group.group}>
+                        <button type="button" onClick={() => toggleGroup(group.group)} className="flex items-center justify-between w-full p-1.5 rounded-lg hover:bg-muted/50 text-left">
+                          <span className="text-[11px] font-medium text-foreground">{group.group}</span>
+                          {expandedGroups[group.group] ? <ChevronUp className="w-3 h-3 text-muted-foreground" /> : <ChevronDown className="w-3 h-3 text-muted-foreground" />}
+                        </button>
+                        {expandedGroups[group.group] && (
+                          <div className="flex flex-col gap-0.5 pb-2 pt-1">
+                            {group.items.map(item => {
+                              const isStarred = starredPlaceholders.includes(item.key);
+                              return (
+                                <div 
+                                  key={item.key} 
+                                  className="group flex items-center justify-between py-1 pl-3 pr-1.5 rounded-md hover:bg-muted/30 cursor-grab active:cursor-grabbing"
+                                  draggable
+                                  onDragStart={(e) => {
+                                    e.dataTransfer.setData('urneo-placeholder', JSON.stringify({ key: item.key, type: item.type || 'text' }));
+                                    e.dataTransfer.effectAllowed = 'copy';
+                                  }}
+                                >
+                                  <button type="button" onClick={() => handlePlaceholderClick(item.key)} className="flex-1 text-left min-w-0" title="Kliknij by wstawić">
+                                    <div className="text-[10px] font-medium text-foreground truncate">{item.label}</div>
+                                    <div className="text-[9px] text-muted-foreground font-mono truncate">{item.key}</div>
+                                  </button>
+                                  <button type="button" onClick={() => toggleStar(item.key)} className="p-1 opacity-0 group-hover:opacity-100 focus:opacity-100">
+                                    <Star className={`w-3 h-3 transition-colors ${isStarred ? 'fill-yellow-500 text-yellow-500 opacity-100' : 'text-muted-foreground hover:text-foreground'}`} />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           </div>

@@ -1,7 +1,7 @@
-'use server';
+﻿'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import type { Category, CategoryGroup } from '@/types';
 
 export async function getCategoriesDataAction(companyId?: string) {
@@ -39,7 +39,7 @@ export async function addCategoryAction(data: {
   const authUser = await requireAuth();
 
   if (data.is_global && authUser.global_role !== 'SUPERADMIN') {
-    throw new Error('Tylko SUPERADMIN może tworzyć kategorie globalne');
+    throw new Error('Tylko SUPERADMIN moĹĽe tworzyÄ‡ kategorie globalne');
   }
 
   if (!data.name.trim()) throw new Error('Nazwa kategorii jest wymagana');
@@ -67,7 +67,7 @@ export async function deleteCategoryAction(id: string) {
   if (!cat) throw new Error('Kategoria nie istnieje');
 
   if (cat.is_global && authUser.global_role !== 'SUPERADMIN') {
-    throw new Error('Tylko SUPERADMIN może usuwać kategorie globalne');
+    throw new Error('Tylko SUPERADMIN moĹĽe usuwaÄ‡ kategorie globalne');
   }
 
   const { error } = await supabase.from('categories').delete().eq('id', id);
@@ -76,7 +76,7 @@ export async function deleteCategoryAction(id: string) {
 
 export async function addCategoryGroupAction(data: { name: string; is_products_type: boolean; type?: 'PRODUCT' | 'SERVICE' }) {
   const authUser = await requireAuth();
-  if (authUser.global_role !== 'SUPERADMIN') throw new Error('Tylko SUPERADMIN może dodawać grupy kategorii');
+  if (authUser.global_role !== 'SUPERADMIN') throw new Error('Tylko SUPERADMIN moĹĽe dodawaÄ‡ grupy kategorii');
   
   if (!data.name.trim()) throw new Error('Nazwa grupy jest wymagana');
 
@@ -96,7 +96,7 @@ export async function addCategoryGroupAction(data: { name: string; is_products_t
 
 export async function deleteCategoryGroupAction(id: string) {
   const authUser = await requireAuth();
-  if (authUser.global_role !== 'SUPERADMIN') throw new Error('Tylko SUPERADMIN może usuwać grupy kategorii');
+  if (authUser.global_role !== 'SUPERADMIN') throw new Error('Tylko SUPERADMIN moĹĽe usuwaÄ‡ grupy kategorii');
 
   const { error } = await supabase.from('category_groups').delete().eq('id', id);
   if (error) throw new Error(error.message);

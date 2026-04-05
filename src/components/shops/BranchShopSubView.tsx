@@ -31,8 +31,8 @@ export function BranchShopSubView({ branchId, shop, onBack, embedded }: BranchSh
             Wróć do listy sklepów
           </Button>
           <div className="flex items-center gap-3 ml-2">
-            <div className="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center border border-green-500/20 shadow-sm">
-              <Store className="w-5 h-5 text-green-600 dark:text-green-400" />
+            <div className="w-10 h-10 rounded-xl bg-primary/ flex items-center justify-center border border-primary shadow-sm">
+              <Store className="w-5 h-5 text-primary dark:text-primary" />
             </div>
             <div>
               <h1 className="text-xl font-bold text-foreground leading-tight">{shop.name}</h1>

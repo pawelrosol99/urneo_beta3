@@ -1,7 +1,7 @@
-'use server';
+﻿'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 
 export interface BranchFuneralLink {
   id: string;
@@ -28,8 +28,8 @@ export async function getBranchFuneralLinksAction(branchId: string): Promise<Bra
   const authUser = await requireAuth();
 
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnieĹ„');
 
   const { data, error } = await supabase
     .from('branch_funeral_links')
@@ -81,11 +81,11 @@ export async function addBranchFuneralLinkAction(branchId: string, name: string,
   const authUser = await requireAuth();
 
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnieĹ„');
 
   if (!name?.trim()) throw new Error('Nazwa jest wymagana');
-  if (!categoryId) throw new Error('Wybierz kategorię lub podkategorię');
+  if (!categoryId) throw new Error('Wybierz kategoriÄ™ lub podkategoriÄ™');
 
   const { data, error } = await supabase
     .from('branch_funeral_links')
@@ -101,11 +101,11 @@ export async function updateBranchFuneralLinkAction(id: string, data: { name?: s
   const authUser = await requireAuth();
 
   const { data: link } = await supabase.from('branch_funeral_links').select('branch_id').eq('id', id).single();
-  if (!link) throw new Error('Nie znaleziono powiązania');
+  if (!link) throw new Error('Nie znaleziono powiÄ…zania');
 
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', link.branch_id).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, link.branch_id, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, link.branch_id, branch.company_id)) throw new Error('Brak uprawnieĹ„');
 
   const updates: { name?: string; category_id?: string } = {};
   if (data.name !== undefined) updates.name = data.name.trim();
@@ -128,11 +128,11 @@ export async function deleteBranchFuneralLinkAction(id: string) {
   const authUser = await requireAuth();
 
   const { data: link } = await supabase.from('branch_funeral_links').select('branch_id').eq('id', id).single();
-  if (!link) throw new Error('Nie znaleziono powiązania');
+  if (!link) throw new Error('Nie znaleziono powiÄ…zania');
 
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', link.branch_id).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, link.branch_id, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, link.branch_id, branch.company_id)) throw new Error('Brak uprawnieĹ„');
 
   const { error } = await supabase.from('branch_funeral_links').delete().eq('id', id);
   if (error) throw new Error(error.message);

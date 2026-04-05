@@ -2,7 +2,7 @@
 
 import { useRef, useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Settings, Tag, Palette, ChevronDown, ClipboardList, FileText, Users, Building2, Megaphone, LayoutDashboard } from 'lucide-react';
+import { Settings, Tag, Palette, ChevronDown, ClipboardList, FileText, Users, Building2, Megaphone, LayoutDashboard, CreditCard } from 'lucide-react';
 
 export function SettingsDropdown() {
   const [open, setOpen] = useState(false);
@@ -49,6 +49,14 @@ export function SettingsDropdown() {
             Baza Firm
           </Link>
           <Link
+            href="/superadmin/subscriptions"
+            className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted transition-colors"
+            onClick={() => setOpen(false)}
+          >
+            <CreditCard className="w-4 h-4 text-muted-foreground" />
+            Subskrypcje
+          </Link>
+          <Link
             href="/superadmin/widgets"
             className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted transition-colors border-t border-border mt-1 pt-3"
             onClick={() => setOpen(false)}
@@ -87,6 +95,14 @@ export function SettingsDropdown() {
           >
             <FileText className="w-4 h-4 text-muted-foreground" />
             Dokumenty
+          </Link>
+          <Link
+            href="/superadmin/settings"
+            className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted transition-colors border-t border-border mt-1 pt-3"
+            onClick={() => setOpen(false)}
+          >
+            <Settings className="w-4 h-4 text-muted-foreground" />
+            Ustawienia globalne
           </Link>
           <Link
             href="/superadmin/advertisements"

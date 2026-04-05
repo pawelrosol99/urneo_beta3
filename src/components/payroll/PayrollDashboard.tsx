@@ -193,7 +193,7 @@ export function PayrollDashboard({ branchId, shopId, companyId, isAdmin }: Props
             {periodMeta && (
               <p className="text-[11px] text-muted-foreground mt-0.5">
                 Status okresu:{' '}
-                <span className={periodLocked ? 'text-amber-600 font-medium' : 'text-emerald-600 font-medium'}>
+                <span className={periodLocked ? 'text-amber-600 font-medium' : 'text-primary font-medium'}>
                   {periodLocked ? 'Zamknięty (migawka)' : 'Otwarty'}
                 </span>
               </p>
@@ -322,7 +322,7 @@ export function PayrollDashboard({ branchId, shopId, companyId, isAdmin }: Props
                       (line: { name: string; amount: number }, i: number) => (
                         <li key={i} className="flex justify-between gap-2 text-foreground">
                           <span className="truncate">{line.name}</span>
-                          <span className="text-green-600 font-medium shrink-0">+{Number(line.amount).toFixed(2)} zł</span>
+                          <span className="text-primary font-medium shrink-0">+{Number(line.amount).toFixed(2)} zł</span>
                         </li>
                       )
                     )}
@@ -334,11 +334,11 @@ export function PayrollDashboard({ branchId, shopId, companyId, isAdmin }: Props
               <div className="flex justify-between items-center px-1">
                 <div>
                   <p className="text-xs text-muted-foreground">Dodatki — suma</p>
-                  <p className="text-sm font-semibold text-green-600">+{row.totalSupplements.toFixed(2)} zł</p>
+                  <p className="text-sm font-semibold text-primary">+{row.totalSupplements.toFixed(2)} zł</p>
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-muted-foreground">Zaliczki w okresie</p>
-                  <p className="text-sm font-semibold text-red-500">-{row.totalAdvances.toFixed(2)} zł</p>
+                  <p className="text-sm font-semibold text-destructive">-{row.totalAdvances.toFixed(2)} zł</p>
                 </div>
               </div>
 

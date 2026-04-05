@@ -1,7 +1,7 @@
-'use server';
+﻿'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 
 // Typy
 export interface VehicleData {
@@ -36,8 +36,8 @@ export async function getBranchVehiclesAction(branchId: string) {
   const authUser = await requireAuth();
 
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnieĹ„');
 
   const { data, error } = await supabase
     .from('vehicles')
@@ -53,8 +53,8 @@ export async function addVehicleAction(data: VehicleData) {
   const authUser = await requireAuth();
 
   if (!data.name?.trim()) throw new Error('Nazwa jest wymagana');
-  if (!data.branch_id || !data.company_id) throw new Error('Brak danych oddziału/firmy');
-  if (!canAccessBranch(authUser, data.branch_id, data.company_id)) throw new Error('Brak uprawnień');
+  if (!data.branch_id || !data.company_id) throw new Error('Brak danych oddziaĹ‚u/firmy');
+  if (!canAccessBranch(authUser, data.branch_id, data.company_id)) throw new Error('Brak uprawnieĹ„');
 
   // Generowanie nr pojazdu
   const { data: existing } = await supabase

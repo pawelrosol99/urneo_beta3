@@ -4,20 +4,11 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { getNotificationsBellSnapshotAction, markNotificationReadAction, respondToInvitationAction } from '@/modules/notifications/notifications.actions';
 import { Bell, ShoppingCart, ExternalLink, Building2, MapPin, Check, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { runDeduped } from '@/lib/inflight-promise';
-
-interface NotificationOrder {
-  id: string;
-  order_number: string;
-  ordered_at: string;
-  status: string;
-  shop?: { name: string };
-  branch?: { name: string };
-  branch_id: string;
-  shop_id: string;
-}
+import { supabase } from '@/lib/supabase';
 
 interface CompanyInvitation {
   id: string;
@@ -48,11 +39,9 @@ const STATUS_LABELS: Record<string, string> = {
 export function NotificationsBell() {
   const { user, refresh } = useAuth();
   const [open, setOpen] = useState(false);
-  const [orders, setOrders] = useState<NotificationOrder[]>([]);
   const [invitations, setInvitations] = useState<CompanyInvitation[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(false);
-  const [read, setRead] = useState<Set<string>>(new Set());
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -74,7 +63,6 @@ export function NotificationsBell() {
       );
       setInvitations((snap.invitations as CompanyInvitation[]) || []);
       setNotifications((snap.notifications as AppNotification[]) || []);
-      setOrders(snap.orders as unknown as NotificationOrder[]);
     } catch (err) {
       console.error('Błąd pobierania powiadomień (sesja mogła wygasnąć)', err);
     } finally {
@@ -84,23 +72,37 @@ export function NotificationsBell() {
 
   useEffect(() => {
     if (!userId) return;
+    
+    // Initial fetch on mount or visibility
     const loadIfVisible = () => {
       if (document.visibilityState === 'visible') load();
     };
     const t = window.setTimeout(loadIfVisible, 200);
-    const interval = setInterval(() => {
-      if (open) loadIfVisible();
-    }, 120000);
+
     const onVisible = () => {
-      if (open && document.visibilityState === 'visible') load();
+      if (document.visibilityState === 'visible') loadIfVisible();
     };
     document.addEventListener('visibilitychange', onVisible);
+
+    // Supabase Realtime Subscription
+    const channel = supabase
+      .channel('public:notifications')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        (payload) => {
+          const newNotif = payload.new as AppNotification;
+          setNotifications((prev) => [newNotif, ...prev]);
+        }
+      )
+      .subscribe();
+
     return () => {
       clearTimeout(t);
-      clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
+      supabase.removeChannel(channel);
     };
-  }, [userId, load, open]);
+  }, [userId, load]);
 
   useEffect(() => {
     function handler(e: MouseEvent) {
@@ -110,13 +112,8 @@ export function NotificationsBell() {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const unreadOrders = orders.filter((o) => !read.has(o.id));
   const unreadNotifs = notifications.filter((n) => !n.read_at);
-  const unreadCount = invitations.length + unreadNotifs.length + unreadOrders.length;
-
-  function markOrderRead(id: string) {
-    setRead((prev) => new Set([...prev, id]));
-  }
+  const unreadCount = invitations.length + unreadNotifs.length;
 
   async function markNotificationRead(id: string) {
     try {
@@ -128,9 +125,10 @@ export function NotificationsBell() {
   }
 
   function markAllRead() {
-    setRead(new Set(orders.map((o) => o.id)));
     unreadNotifs.forEach((n) => markNotificationRead(n.id));
   }
+
+  const { update } = useSession();
 
   async function respondToInvitation(invitationId: string, action: 'ACCEPT' | 'REJECT') {
     setRespondingId(invitationId);
@@ -138,27 +136,40 @@ export function NotificationsBell() {
       await respondToInvitationAction(invitationId, action);
       if (action === 'ACCEPT') {
         toast.success('Zaproszenie zaakceptowane. Jesteś teraz w firmie.');
+        await update();
         await refresh();
       } else {
         toast.success('Zaproszenie odrzucone.');
       }
       setInvitations((prev) => prev.filter((i) => i.id !== invitationId));
-    } catch (err: any  ) {
+    } catch (err: any) {
       toast.error(err.message || 'Błąd');
     } finally {
       setRespondingId(null);
     }
   }
 
-  function getOrderLink(order: NotificationOrder) {
-    if (order.status === 'SENT' && order.branch_id) return `/branch/${order.branch_id}?tab=orders`;
-    if (['WAITING', 'IN_PREPARATION'].includes(order.status) && order.shop_id) return `/shop/${order.shop_id}?tab=orders`;
+  function getOrderLink(payload: any) {
+    if (!payload) return '#';
+    const branchIds = branchIdsStr ? branchIdsStr.split(',').filter(Boolean) : [];
+    const shopIds = shopIdsStr ? shopIdsStr.split(',').filter(Boolean) : [];
+
+    if (payload.branch_id && branchIds.includes(payload.branch_id)) {
+      return `/branch/${payload.branch_id}?tab=orders`;
+    }
+    if (payload.shop_id && shopIds.includes(payload.shop_id)) {
+      return `/shop/${payload.shop_id}?tab=orders`;
+    }
+    
+    if (payload.status === 'SENT' && payload.branch_id) return `/branch/${payload.branch_id}?tab=orders`;
+    if (['WAITING', 'IN_PREPARATION'].includes(payload.status) && payload.shop_id) return `/shop/${payload.shop_id}?tab=orders`;
+    
     return '#';
   }
 
   if (!user) return null;
 
-  const hasAny = invitations.length > 0 || notifications.length > 0 || orders.length > 0;
+  const hasAny = invitations.length > 0 || notifications.length > 0;
 
   return (
     <div className="relative" ref={ref}>
@@ -259,38 +270,78 @@ export function NotificationsBell() {
                 <p className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Powiadomienia</p>
                 {notifications.map((n) => {
                   const isRead = !!n.read_at;
-                  const link = n.type === 'BRANCH_ASSIGNMENT' && n.payload?.branch_id
-                    ? `/branch/${n.payload.branch_id}`
-                    : null;
-                  const content = (
-                    <div className={[
-                      'flex items-start gap-3 px-4 py-3 hover:bg-muted/50 transition-colors border-b border-border last:border-none',
-                      isRead ? 'opacity-60' : '',
-                    ].join(' ')}>
-                      <div className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center shrink-0 mt-0.5">
-                        <MapPin className="w-4 h-4 text-muted-foreground" />
+                  let link: string | null = null;
+                  let content: React.ReactNode = null;
+
+                  if (n.type === 'ORDER_STATUS_CHANGED' && n.payload) {
+                    const payload = n.payload as any;
+                    link = getOrderLink(payload);
+                    const statusLabel = STATUS_LABELS[payload.status] || payload.status;
+                    const isSent = payload.status === 'SENT';
+
+                    content = (
+                      <div className={[
+                        'flex items-start gap-3 px-4 py-3 hover:bg-muted/50 transition-colors border-b border-border last:border-none',
+                        isRead ? 'opacity-60' : '',
+                      ].join(' ')}>
+                        <div className={[
+                          'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5',
+                          isSent ? 'bg-primary/15' : 'bg-orange-50 dark:bg-orange-950',
+                        ].join(' ')}>
+                          <ShoppingCart className={['w-4 h-4', isSent ? 'text-primary' : 'text-orange-500'].join(' ')} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-foreground truncate">{n.title}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {isSent
+                              ? `Do odbioru · ${payload.shop_name || 'Sklep'}`
+                              : `${statusLabel} · ${payload.shop_name || payload.branch_name || ''}`
+                            }
+                          </p>
+                          <p className="text-xs text-muted-foreground/60 mt-0.5">
+                            {new Date(n.created_at).toLocaleString('pl-PL')}
+                          </p>
+                        </div>
+                        {!isRead && <div className="w-2 h-2 bg-primary rounded-full shrink-0 mt-2" />}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground">{n.title}</p>
-                        {n.body && <p className="text-xs text-muted-foreground mt-0.5">{n.body}</p>}
-                        <p className="text-xs text-muted-foreground/60 mt-0.5">
-                          {new Date(n.created_at).toLocaleString('pl-PL')}
-                        </p>
+                    );
+                  } else {
+                    link = n.type === 'BRANCH_ASSIGNMENT' && n.payload?.branch_id
+                      ? `/branch/${n.payload.branch_id}`
+                      : null;
+                    content = (
+                      <div className={[
+                        'flex items-start gap-3 px-4 py-3 hover:bg-muted/50 transition-colors border-b border-border last:border-none',
+                        isRead ? 'opacity-60' : '',
+                      ].join(' ')}>
+                        <div className="w-8 h-8 rounded-xl bg-muted flex items-center justify-center shrink-0 mt-0.5">
+                          <MapPin className="w-4 h-4 text-muted-foreground" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-foreground">{n.title}</p>
+                          {n.body && <p className="text-xs text-muted-foreground mt-0.5">{n.body}</p>}
+                          <p className="text-xs text-muted-foreground/60 mt-0.5">
+                            {new Date(n.created_at).toLocaleString('pl-PL')}
+                          </p>
+                        </div>
+                        {!isRead && <div className="w-2 h-2 bg-primary rounded-full shrink-0 mt-2" />}
                       </div>
-                      {!isRead && <div className="w-2 h-2 bg-primary rounded-full shrink-0 mt-2" />}
-                    </div>
-                  );
-                  if (link) {
+                    );
+                  }
+
+                  if (link && link !== '#') {
                     return (
                       <Link
                         key={n.id}
                         href={link}
                         onClick={() => { markNotificationRead(n.id); setOpen(false); }}
+                        className="block w-full text-left"
                       >
                         {content}
                       </Link>
                     );
                   }
+
                   return (
                     <button
                       key={n.id}
@@ -300,49 +351,6 @@ export function NotificationsBell() {
                     >
                       {content}
                     </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {!loading && orders.length > 0 && (
-              <div>
-                <p className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Zamówienia</p>
-                {orders.map((order) => {
-                  const isRead = read.has(order.id);
-                  const link = getOrderLink(order);
-                  const statusLabel = STATUS_LABELS[order.status] || order.status;
-                  const isSent = order.status === 'SENT';
-                  return (
-                    <Link
-                      key={order.id}
-                      href={link}
-                      onClick={() => { markOrderRead(order.id); setOpen(false); }}
-                      className={[
-                        'flex items-start gap-3 px-4 py-3 hover:bg-muted/50 transition-colors border-b border-border last:border-none',
-                        isRead ? 'opacity-60' : '',
-                      ].join(' ')}
-                    >
-                      <div className={[
-                        'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5',
-                        isSent ? 'bg-primary/15' : 'bg-orange-50 dark:bg-orange-950',
-                      ].join(' ')}>
-                        <ShoppingCart className={['w-4 h-4', isSent ? 'text-primary' : 'text-orange-500'].join(' ')} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground truncate">{order.order_number}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {isSent
-                            ? `Do odbioru · ${order.shop?.name || 'Sklep'}`
-                            : `${statusLabel} · ${order.shop?.name || order.branch?.name || ''}`
-                          }
-                        </p>
-                        <p className="text-xs text-muted-foreground/60 mt-0.5">
-                          {new Date(order.ordered_at).toLocaleString('pl-PL')}
-                        </p>
-                      </div>
-                      {!isRead && <div className="w-2 h-2 bg-primary rounded-full shrink-0 mt-2" />}
-                    </Link>
                   );
                 })}
               </div>

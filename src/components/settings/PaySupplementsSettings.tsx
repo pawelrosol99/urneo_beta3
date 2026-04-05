@@ -185,7 +185,7 @@ export function PaySupplementsSettings({ branchId, companyId, isAdmin }: Props) 
                   <button
                     onClick={saveEdit}
                     disabled={saving}
-                    className="p-1.5 rounded-lg bg-green-500/10 text-green-600 hover:bg-green-500/20 transition-colors"
+                    className="p-1.5 rounded-lg bg-primary/ text-primary hover:bg-primary/ transition-colors"
                   >
                     <Check className="w-4 h-4" />
                   </button>

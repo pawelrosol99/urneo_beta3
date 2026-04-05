@@ -52,6 +52,7 @@ export function AddCremationModal({ isOpen, onClose, branchId, onSuccess }: AddC
     if (isOpen) {
       loadConfig();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, branchId]);
 
   const loadConfig = async () => {

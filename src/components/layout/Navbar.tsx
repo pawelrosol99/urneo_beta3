@@ -37,7 +37,7 @@ function NavbarBranchesProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user?.id]);
+  }, [user?.id, user?.companyRoles?.length, user?.shopRoles?.length]);
 
   const branchesForNav = user?.id ? branches : [];
 
@@ -148,21 +148,34 @@ function BranchSubNav() {
   const hasBranchRole = branchRole?.role === 'ADMIN' || companyRole === 'ADMIN';
 
   const activeBranch = branches.find((b) => b.id === branchId);
-  const isCrematorium = activeBranch?.is_crematorium ?? false;
+  const branchType = (activeBranch as any)?.branch_type ?? (activeBranch?.is_crematorium ? 'KREMATORIUM' : 'FIRMA');
+  const hasFunerals = branchType === 'FIRMA' || branchType === 'FIRMA_KREMATORIUM';
+  const hasCremations = branchType === 'KREMATORIUM' || branchType === 'FIRMA_KREMATORIUM';
 
-  const items = [
-    { tab: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
-    { tab: 'warehouse', label: 'Magazyn', icon: <Package className="w-3.5 h-3.5" /> },
-    { tab: 'shops', label: 'Sklepy', icon: <Store className="w-3.5 h-3.5" /> },
-    { tab: 'orders', label: 'Zamówienia', icon: <ShoppingCart className="w-3.5 h-3.5" /> },
-    ...(hasBranchRole ? [{ tab: 'employees', label: 'Pracownicy', icon: <Users className="w-3.5 h-3.5" /> }] : []),
-    ...(isCrematorium 
-      ? [{ tab: 'cremations', label: 'Kremacje', icon: <Flame className="w-3.5 h-3.5 text-orange-500" /> }]
-      : [{ tab: 'funerals', label: 'Pogrzeby', icon: <Flower2 className="w-3.5 h-3.5" /> }]
-    ),
-    { tab: 'payroll', label: 'Księgowość', icon: <Banknote className="w-3.5 h-3.5" /> },
-    { tab: 'settings', label: 'Ustawienia', icon: <Settings className="w-3.5 h-3.5" /> },
+  const isSuperAdmin = user?.global_role === 'SUPERADMIN';
+  const myRole = user?.companyRoles?.find(r => r.branch_id === branchId) || user?.companyRoles?.find(r => !r.branch_id && r.company_id === activeBranch?.company_id);
+  const permissions = (myRole as any)?.permissions || {};
+  
+  const canView = (key: string) => {
+    if (isSuperAdmin || myRole?.role === 'ADMIN') return true;
+    if (!permissions[key]) return true; // Default allow if not set, or restrict? Let's default allow to preserve backward compatibility
+    return permissions[key] !== 'NO_ACCESS';
+  };
+
+  const itemsConfig = [
+    { tab: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-3.5 h-3.5" />, rule: true },
+    { tab: 'warehouse', label: 'Magazyn', icon: <Package className="w-3.5 h-3.5" />, rule: canView('warehouse') },
+    { tab: 'shops', label: 'Sklepy', icon: <Store className="w-3.5 h-3.5" />, rule: canView('shops') },
+    { tab: 'orders', label: 'Zamówienia', icon: <ShoppingCart className="w-3.5 h-3.5" />, rule: canView('orders') },
+    { tab: 'employees', label: 'Pracownicy', icon: <Users className="w-3.5 h-3.5" />, rule: hasBranchRole && canView('employees') },
+    { tab: 'funerals', label: 'Pogrzeby', icon: <Flower2 className="w-3.5 h-3.5" />, rule: hasFunerals && canView('funerals') },
+    { tab: 'cremations', label: 'Kremacje', icon: <Flame className="w-3.5 h-3.5 text-orange-500" />, rule: hasCremations && canView('cremations') },
+    { tab: 'payroll', label: 'Księgowość', icon: <Banknote className="w-3.5 h-3.5" />, rule: canView('payroll') },
+    { tab: 'settings', label: 'Ustawienia', icon: <Settings className="w-3.5 h-3.5" />, rule: canView('settings') },
   ];
+
+  const items = itemsConfig.filter(i => i.rule).map(({ tab, label, icon }) => ({ tab, label, icon }));
+
 
   const showBranchTabs = branchId != null;
 

@@ -17,6 +17,23 @@ export function OrdersWidget({ branchId, shopId }: Props) {
 
   useEffect(() => {
     loadOrders();
+    
+    // Supabase Realtime Subscription
+    const channel = supabase
+      .channel(`public:orders:${branchId || shopId || 'all'}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'orders' },
+        () => {
+          loadOrders(); // Refetch on any order change
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId, shopId]);
 
   async function loadOrders() {
@@ -56,7 +73,7 @@ export function OrdersWidget({ branchId, shopId }: Props) {
   const statusColors: Record<string, string> = {
     'nowe': 'bg-blue-500/10 text-blue-600',
     'w realizacji': 'bg-orange-500/10 text-orange-600',
-    'gotowe': 'bg-emerald-500/10 text-emerald-600',
+    'gotowe': 'bg-primary/ text-primary',
     'wydane': 'bg-slate-500/10 text-slate-600',
   };
 

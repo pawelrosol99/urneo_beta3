@@ -242,7 +242,7 @@ function GroupSection({
         }
         <span className="font-semibold text-sm text-foreground flex-1 text-left">{group.name}</span>
         {group.is_products_type && (
-          <span className="text-[10px] text-green-600 bg-green-500/10 border border-green-500/20 px-1.5 py-0.5 rounded-full font-medium">
+          <span className="text-[10px] text-primary bg-primary/ border border-primary px-1.5 py-0.5 rounded-full font-medium">
             produkty
           </span>
         )}

@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { getCompanyInvitationsAction, createInvitationAction, deleteInvitationAction } from '@/modules/notifications/notifications.actions';
 import { createBranchAction, assignBranchUserAction, removeBranchUserAction, updateBranchUserRoleAction } from '@/modules/branches/branches.actions';
-import { getCompanyAction, updateCompanyUserRoleAction } from '@/modules/companies/companies.actions';
+import { getCompanyAction, updateCompanyUserRoleAction, updateBranchTypeAction } from '@/modules/companies/companies.actions';
 import { searchUserByEmailAction } from '@/modules/users/users.actions';
 import { listShiftSchemesForBranchAction } from '@/modules/shift-schemes/shift-schemes.actions';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,8 +15,9 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Input';
-import { Building2, Users, MapPin, Mail, Phone, Plus, Search, UserPlus, MailQuestion, Trash2 } from 'lucide-react';
-import type { Company, Branch, CompanyRole } from '@/types';
+import { Building2, Users, MapPin, Mail, Phone, Plus, Search, UserPlus, MailQuestion, Trash2, Flame, Wand2 } from 'lucide-react';
+import type { Company, Branch, CompanyRole, BranchType } from '@/types';
+import { CompanySubscriptionWidget } from '@/components/subscriptions/CompanySubscriptionWidget';
 
 interface UserRoleEntry {
   id: string;
@@ -453,6 +454,34 @@ export default function CompanyPanelClient({
                 ))}
               </div>
 
+              {/* Branch type selector */}
+              <div className="border border-border rounded-xl p-3 bg-muted/30">
+                <p className="text-xs font-medium text-muted-foreground mb-2 flex items-center gap-1.5">
+                  <Flame className="w-3.5 h-3.5 text-orange-500" />
+                  Typ oddziału (steruje widocznym menu)
+                </p>
+                <select
+                  value={(branch as any).branch_type ?? 'FIRMA'}
+                  onChange={async (e) => {
+                    const newType = e.target.value as BranchType;
+                    try {
+                      await updateBranchTypeAction(branch.id, newType);
+                      toast.success('Typ oddziału zaktualizowany');
+                      window.location.reload();
+
+
+                    } catch (err) {
+                      toast.error((err as Error).message);
+                    }
+                  }}
+                  className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
+                >
+                  <option value="FIRMA">🏢 Firma (menu pogrzebów)</option>
+                  <option value="KREMATORIUM">🔥 Krematorium (menu kremacji)</option>
+                  <option value="FIRMA_KREMATORIUM">🏢🔥 Firma + Krematorium (oba menu)</option>
+                </select>
+              </div>
+
               {branchEmployees.length > 0 && (
                 <div className="border-t border-border pt-4">
                   <p className="text-xs font-medium text-muted-foreground mb-3 flex items-center gap-1.5">
@@ -504,6 +533,8 @@ export default function CompanyPanelClient({
           );
         })}
       </div>
+
+      <CompanySubscriptionWidget companyId={company.id} />
 
         </div>
         {/* Right column: invitations */}
@@ -559,7 +590,7 @@ export default function CompanyPanelClient({
                             <p className="text-xs text-muted-foreground truncate">{email}</p>
                             <p className="text-xs text-muted-foreground mt-0.5">
                               Rola: {inv.company_role === 'ADMIN' ? 'Admin' : 'Pracownik'} ·{' '}
-                              <span className={inv.status === 'ACCEPTED' ? 'text-green-600' : 'text-muted-foreground'}>
+                              <span className={inv.status === 'ACCEPTED' ? 'text-primary' : 'text-muted-foreground'}>
                                 {inv.status === 'ACCEPTED' ? 'Zaakceptowano' : 'Odrzucono'}
                               </span>
                             </p>
@@ -579,6 +610,24 @@ export default function CompanyPanelClient({
                 </Button>
               </div>
             )}
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-5" style={{ boxShadow: 'var(--shadow-card)' }}>
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                <Wand2 className="w-5 h-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <h3 className="font-semibold text-foreground">Kreator konfiguracji</h3>
+                <p className="text-xs text-muted-foreground mt-1 mb-4 leading-relaxed">
+                  Możesz w dowolnym momencie powrócić do kreatora konfiguracji (Setup Wizard), 
+                  aby dodać kolejne schematy, przypisać checklisty lub uzupełnić dane i asortyment.
+                </p>
+                <Button variant="outline" size="sm" className="w-full" onClick={() => window.location.href = '/company/wizard'}>
+                  Uruchom Wizard ponownie
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

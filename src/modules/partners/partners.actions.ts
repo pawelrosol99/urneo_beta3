@@ -1,9 +1,9 @@
 'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 
-// Typy (współdzielone)
+// Typy (wspĂłĹ‚dzielone)
 export interface PartnerTag {
   id: string;
   name: string;
@@ -32,7 +32,7 @@ export interface PartnerCompany {
   is_urneo_user?: boolean;
 }
 
-// ── Tagi ─────────────────────────────────────────
+// â”€â”€ Tagi â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export async function getPartnerTagsAction(branchId: string): Promise<PartnerTag[]> {
   await requireAuth();
@@ -82,7 +82,7 @@ export async function deletePartnerTagAction(tagId: string) {
   if (error) throw new Error(error.message);
 }
 
-// ── Firmy ────────────────────────────────────────
+// â”€â”€ Firmy â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export async function getPartnerCompaniesAction(branchId: string): Promise<PartnerCompany[]> {
   await requireAuth();
@@ -97,7 +97,7 @@ export async function getPartnerCompaniesAction(branchId: string): Promise<Partn
   const companies = data ?? [];
 
   // Check which companies are Urneo users by NIP
-  const nips = companies.map(c => c.nip).filter(Boolean) as string[];
+  const nips = companies.map((c: any) => c.nip).filter(Boolean) as string[];
   if (nips.length > 0) {
     const [branchesRes, shopsRes] = await Promise.all([
       supabase.from('branches').select('nip').in('nip', nips),
@@ -105,11 +105,11 @@ export async function getPartnerCompaniesAction(branchId: string): Promise<Partn
     ]);
 
     const ourNips = new Set([
-      ...(branchesRes.data?.map(b => b.nip) ?? []),
-      ...(shopsRes.data?.map(s => s.nip) ?? [])
+      ...(branchesRes.data?.map((b: any) => b.nip) ?? []),
+      ...(shopsRes.data?.map((s: any) => s.nip) ?? [])
     ]);
 
-    return companies.map(c => ({
+    return companies.map((c: any) => ({
       ...c,
       is_urneo_user: c.nip ? ourNips.has(c.nip) : false
     }));
@@ -139,7 +139,7 @@ export async function getPartnerCompaniesPagedAction(options: {
       .from('partner_company_tags')
       .select('partner_company_id')
       .eq('tag_id', options.tagId);
-    filteredCompanyIds = tagLinks?.map((l) => l.partner_company_id) ?? [];
+    filteredCompanyIds = tagLinks?.map((l: any) => l.partner_company_id) ?? [];
   }
 
   let query = supabase
@@ -159,17 +159,17 @@ export async function getPartnerCompaniesPagedAction(options: {
   const companies = (data ?? []) as any[];
 
   // Check which companies are Urneo users by NIP
-  const nips = companies.map(c => c.nip).filter(Boolean) as string[];
+  const nips = companies.map((c: any) => c.nip).filter(Boolean) as string[];
   if (nips.length > 0) {
     const [branchesRes, shopsRes] = await Promise.all([
       supabase.from('branches').select('nip').in('nip', nips),
       supabase.from('shops').select('nip').in('nip', nips)
     ]);
     const ourNips = new Set([
-      ...(branchesRes.data?.map(b => b.nip) ?? []),
-      ...(shopsRes.data?.map(s => s.nip) ?? [])
+      ...(branchesRes.data?.map((b: any) => b.nip) ?? []),
+      ...(shopsRes.data?.map((s: any) => s.nip) ?? [])
     ]);
-    companies.forEach(c => {
+    companies.forEach((c: any) => {
       c.is_urneo_user = c.nip ? ourNips.has(c.nip) : false;
     });
   }
@@ -182,7 +182,7 @@ export async function getPartnerCompaniesPagedAction(options: {
   };
 }
 
-/** Jeden POST zamiast równoległych getPartnerTagsAction + getPartnerCompaniesAction. */
+/** Jeden POST zamiast rĂłwnolegĹ‚ych getPartnerTagsAction + getPartnerCompaniesAction. */
 export async function getPartnerBranchPageDataAction(
   branchId: string,
   options?: { search?: string; tagId?: string; city?: string; page?: number; pageSize?: number }
@@ -297,7 +297,7 @@ export async function deletePartnerCompanyAction(companyId: string) {
   if (error) throw new Error(error.message);
 }
 
-// ── Kierowcy ─────────────────────────────────────
+// â”€â”€ Kierowcy â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export async function getPartnerDriversAction(companyId: string): Promise<PartnerDriver[]> {
   await requireAuth();
@@ -320,7 +320,7 @@ export async function addPartnerDriverAction(data: {
   partner_company_id: string; // partner company id
 }) {
   await requireAuth();
-  if (!data.full_name?.trim()) throw new Error('Imię i nazwisko wymagane');
+  if (!data.full_name?.trim()) throw new Error('ImiÄ™ i nazwisko wymagane');
 
   const { data: inserted, error } = await supabase
     .from('partner_drivers')

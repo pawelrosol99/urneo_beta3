@@ -24,6 +24,7 @@ export function AdvancesWidget({ branchId, shopId }: Props) {
 
   useEffect(() => {
     loadUsers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId, shopId]);
 
   async function loadUsers() {

@@ -42,7 +42,7 @@ export function WidgetGrid({ widgets, isEditing, onLayoutChange, onRemove, branc
   const renderWidget = (w: any) => {
     const key = w.widget?.key;
     switch (key) {
-      case 'clock': return <ClockWidget />;
+      case 'clock': return <ClockWidget branchId={branchId} shopId={shopId} />;
       case 'orders': return <OrdersWidget branchId={branchId} shopId={shopId} />;
       case 'notatnik': return <NotepadWidget branchId={branchId!} />;
       case 'schedule': return <ScheduleWidget branchId={branchId} shopId={shopId} />;

@@ -1,18 +1,18 @@
-'use server';
+﻿'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 
 /**
- * Zastępuje stary plik /api/branches/[id]/users/route.ts
- * Używa w pełni otpowanego widoku v_branch_employees co usuwa potrzebę joinów.
+ * ZastÄ™puje stary plik /api/branches/[id]/users/route.ts
+ * UĹĽywa w peĹ‚ni otpowanego widoku v_branch_employees co usuwa potrzebÄ™ joinĂłw.
  */
 export async function getBranchEmployeesAction(branchId: string) {
   const authUser = await requireAuth();
 
-  // Sprawdzanie uprawnień do oddziału
+  // Sprawdzanie uprawnieĹ„ do oddziaĹ‚u
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
 
   const companyId = branch.company_id;
   const callerCompanyRole = authUser.companyRoles.find((r) => r.company_id === companyId && r.branch_id === null)?.role;
@@ -21,10 +21,10 @@ export async function getBranchEmployeesAction(branchId: string) {
   const isBranchAdmin = callerBranchRole === 'ADMIN' || isCompanyAdmin;
 
   if (!isCompanyAdmin && !isBranchAdmin && authUser.global_role !== 'SUPERADMIN') {
-    throw new Error('Brak uprawnień');
+    throw new Error('Brak uprawnieĹ„');
   }
 
-  // Używamy nowego, płaskiego widoku SQL! Zwraca proste wiersze bez zagnieżdżeń.
+  // UĹĽywamy nowego, pĹ‚askiego widoku SQL! Zwraca proste wiersze bez zagnieĹĽdĹĽeĹ„.
   const { data, error } = await supabase
     .from('v_branch_employees')
     .select('*')
@@ -33,6 +33,6 @@ export async function getBranchEmployeesAction(branchId: string) {
 
   if (error) throw new Error(error.message);
 
-  // Ponieważ usunęliśmy tryb 'company', zawsze zwracamy pracowników dla podanego branchId.
+  // PoniewaĹĽ usunÄ™liĹ›my tryb 'company', zawsze zwracamy pracownikĂłw dla podanego branchId.
   return data ?? [];
 }

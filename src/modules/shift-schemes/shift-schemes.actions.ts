@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import type { AuthUser } from '@/types';
 import {
   resolveRuleForDate,
@@ -27,7 +27,7 @@ export type ShiftDayResult = ShiftDayResolved | { hasRule: false };
 
 async function assertBranchAdmin(authUser: AuthUser, branchId: string) {
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Oddział nie znaleziony');
+  if (!branch) throw new Error('OddziaĹ‚ nie znaleziony');
   const isBranchAdminRole = authUser.companyRoles.some(
     (r: { branch_id: string | null; role?: string }) => r.branch_id === branchId && r.role === 'ADMIN'
   );
@@ -36,7 +36,7 @@ async function assertBranchAdmin(authUser: AuthUser, branchId: string) {
       r.company_id === branch.company_id && r.branch_id === null && r.role === 'ADMIN'
   );
   if (!isBranchAdminRole && !isCompanyAdmin && authUser.global_role !== 'SUPERADMIN') {
-    throw new Error('Brak uprawnień');
+    throw new Error('Brak uprawnieĹ„');
   }
 }
 
@@ -134,7 +134,7 @@ export async function upsertShiftSchemeFullAction(payload: {
         .single()
     ).data?.id;
 
-  if (!schemeId) throw new Error('Nie udało się zapisać schematu');
+  if (!schemeId) throw new Error('Nie udaĹ‚o siÄ™ zapisaÄ‡ schematu');
 
   if (payload.schemeId) {
     const { error } = await supabase
@@ -148,7 +148,7 @@ export async function upsertShiftSchemeFullAction(payload: {
   if (oldWeeks?.length) {
     await supabase.from('shift_scheme_weeks').delete().in(
       'id',
-      oldWeeks.map((w) => w.id)
+      oldWeeks.map((w: any) => w.id)
     );
   }
 
@@ -158,7 +158,7 @@ export async function upsertShiftSchemeFullAction(payload: {
       .insert({ scheme_id: schemeId, week_index: w.week_index })
       .select('id')
       .single();
-    if (we || !wRow) throw new Error(we?.message ?? 'Błąd tygodnia');
+    if (we || !wRow) throw new Error(we?.message ?? 'BĹ‚Ä…d tygodnia');
 
     // Only save days that are NOT marked as days off
     const workDays = w.days.filter((d) => !d.is_day_off);
@@ -214,7 +214,7 @@ export async function upsertEmployeeShiftAssignmentAction(payload: {
     .select('id, branch_id')
     .eq('id', payload.schemeId)
     .single();
-  if (!scheme || scheme.branch_id !== payload.branchId) throw new Error('Nieprawidłowy schemat');
+  if (!scheme || scheme.branch_id !== payload.branchId) throw new Error('NieprawidĹ‚owy schemat');
 
   const { error } = await supabase.from('employee_shift_assignments').upsert(
     {
@@ -354,7 +354,7 @@ function iterDaysInclusive(startIso: string, endIso: string): string[] {
   return out;
 }
 
-/** Podgląd grafiku wg przypisanego schematu zmian (np. widok w Pracownicy). */
+/** PodglÄ…d grafiku wg przypisanego schematu zmian (np. widok w Pracownicy). */
 export async function getShiftDaysInRangeForUserAction(
   branchId: string,
   userId: string,
@@ -415,6 +415,77 @@ export async function getShiftDaysInRangeForUserAction(
       } as ShiftDayResult,
     };
   });
+}
+
+/** Pobiera w batchu grafik dla WIELU uĹĽytkownikĂłw - zmniejsza N zapytaĹ„ do 1 (RozwiÄ…zanie N+1). */
+export async function getShiftDaysInRangeForUsersBatchAction(
+  branchId: string,
+  userIds: string[],
+  startIso: string,
+  endIso: string
+): Promise<Record<string, Array<{ date: string; shift: ShiftDayResult }>>> {
+  const authUser = await requireAuth();
+  const isAdmin = authUser.global_role === 'SUPERADMIN' || authUser.companyRoles.some((r: { branch_id: string | null }) => r.branch_id === branchId);
+  if (!isAdmin) throw new Error('Forbidden');
+
+  const { data: assignments } = await supabase
+    .from('employee_shift_assignments')
+    .select('user_id, scheme_id, anchor_date, scheme:shift_schemes(id, name, color)')
+    .eq('branch_id', branchId)
+    .in('user_id', userIds);
+
+  const days = iterDaysInclusive(startIso, endIso);
+  const out: Record<string, Array<{ date: string; shift: ShiftDayResult }>> = {};
+  for (const uid of userIds) {
+    out[uid] = days.map((date) => ({ date, shift: { hasRule: false } as ShiftDayResult }));
+  }
+
+  const assignmentMap = new Map<string, any>((assignments ?? []).map((a: any) => [a.user_id, a]));
+  const allSchemeIds = Array.from(new Set<string>((assignments ?? []).map((a: any) => a.scheme_id)));
+  
+  const weekMap = new Map<string, SchemeWeekRow[]>();
+  for (const schemeId of allSchemeIds) {
+    weekMap.set(schemeId, await loadWeeksForScheme(schemeId));
+  }
+
+  for (const uid of userIds) {
+    const assignment = assignmentMap.get(uid);
+    if (!assignment?.scheme_id) continue;
+
+    const rawScheme = assignment.scheme as { id: string; name: string; color: string } | { id: string; name: string; color: string }[] | null;
+    const scheme = Array.isArray(rawScheme) ? rawScheme[0] ?? null : rawScheme;
+    const weeks = weekMap.get(assignment.scheme_id) || [];
+    const anchor = assignment.anchor_date as string;
+
+    if (weeks.length === 0) continue;
+
+    out[uid] = days.map((dateIso) => {
+      const rule = resolveRuleForDate({
+        weeks,
+        anchorDateIso: anchor,
+        targetDateIso: dateIso,
+      });
+      if (!rule) return { date: dateIso, shift: { hasRule: false } as ShiftDayResult };
+      const mult = multiplierFromRule(rule as ShiftDayRuleRow);
+      return {
+        date: dateIso,
+        shift: {
+          hasRule: true,
+          start_time: rule.start_time,
+          end_time: rule.end_time,
+          rate_kind: rule.rate_kind,
+          premium_percent: rule.premium_percent,
+          hourly_rate_multiplier: mult,
+          week_index: rule.week_index,
+          scheme_id: assignment.scheme_id,
+          scheme_name: scheme?.name ?? '',
+          scheme_color: scheme?.color ?? '#64748b',
+        } as ShiftDayResult,
+      };
+    });
+  }
+
+  return out;
 }
 
 export type AbsenceInfo = {

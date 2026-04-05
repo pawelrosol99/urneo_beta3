@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
-import { getShiftDaysInRangeForUserAction } from '@/modules/shift-schemes/shift-schemes.actions';
+import { getShiftDaysInRangeForUsersBatchAction } from '@/modules/shift-schemes/shift-schemes.actions';
 import { runDeduped } from '@/lib/inflight-promise';
 import { Loader2 } from 'lucide-react';
 import type { ShiftDayResult } from '@/modules/shift-schemes/shift-schemes.actions';
@@ -46,19 +46,15 @@ export function SchedulesCalendar({ branchId, shopId, startDateIso, endDateIso, 
       const usersKey = users.map((u) => u.id).join(',');
       const sk = `${branchId}\t${shopId ?? ''}\t${startDateIso}\t${endDateIso}\t${usersKey}`;
       const matrix = await runDeduped('shift-scheme-range', sk, async () => {
-        const results = await Promise.all(
-          users.map(async (u) => {
-            const rows = await getShiftDaysInRangeForUserAction(
-              branchId,
-              u.id,
-              startDateIso.slice(0, 10),
-              endDateIso.slice(0, 10)
-            );
-            return [u.id, rows] as const;
-          })
+        const results = await getShiftDaysInRangeForUsersBatchAction(
+          branchId,
+          users.map((u) => u.id),
+          startDateIso.slice(0, 10),
+          endDateIso.slice(0, 10)
         );
         const out: Record<string, ShiftDayResult> = {};
-        for (const [uid, rows] of results) {
+        const entries = Object.entries(results) as Array<[string, Array<{ date: string; shift: ShiftDayResult }>]>;
+        for (const [uid, rows] of entries) {
           for (const r of rows) {
             out[`${uid}::${r.date}`] = r.shift;
           }
@@ -107,7 +103,7 @@ export function SchedulesCalendar({ branchId, shopId, startDateIso, endDateIso, 
                 return (
                   <th
                     key={day.toISOString()}
-                    className={`p-2 border-b border-r border-border min-w-[80px] text-center text-xs ${isWeekend ? 'bg-red-500/5 text-red-600' : 'bg-muted/10 text-muted-foreground'}`}
+                    className={`p-2 border-b border-r border-border min-w-[80px] text-center text-xs ${isWeekend ? 'bg-destructive/ text-destructive' : 'bg-muted/10 text-muted-foreground'}`}
                   >
                     {day.getDate()}
                     <br />

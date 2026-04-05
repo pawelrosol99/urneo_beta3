@@ -14,6 +14,7 @@ export function TimelineWidget({ branchId }: Props) {
 
   useEffect(() => {
     loadTimeline();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId]);
 
   async function loadTimeline() {

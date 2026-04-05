@@ -1,7 +1,7 @@
-'use server';
+﻿'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 
 export interface NoticeCategory {
   id: string;
@@ -44,7 +44,7 @@ export interface Notice {
 
 async function requireSuperAdmin() {
   const user = await requireAuth();
-  if (user.global_role !== 'SUPERADMIN') throw new Error('Brak uprawnień');
+  if (user.global_role !== 'SUPERADMIN') throw new Error('Brak uprawnieĹ„');
   return user;
 }
 
@@ -153,7 +153,7 @@ export async function addNoticeAction(formData: FormData) {
   const city = formData.get('city') as string | null;
 
   if (!title || !description || !category_id || !subcategory_id || !email) {
-    throw new Error('Brakujące pola');
+    throw new Error('BrakujÄ…ce pola');
   }
 
   const price = priceRaw ? parseFloat(priceRaw) : null;

@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+﻿import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { generateShopNumber } from '@/lib/numbers';
 
 export async function createShop(data: {

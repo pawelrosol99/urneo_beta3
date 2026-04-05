@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { FileText, UserPlus, CheckCircle2, Clock, Loader2 } from 'lucide-react';
 import { getJobApplicationsAction, updateJobApplicationStatusAction } from '@/modules/widgets/widgets.actions';
+import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 
 interface Props {
@@ -15,6 +16,23 @@ export function ApplicationsWidget({ branchId }: Props) {
 
   useEffect(() => {
     loadApps();
+    
+    // Supabase Realtime Subscription
+    const channel = supabase
+      .channel(`public:job_applications:${branchId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'job_applications', filter: `branch_id=eq.${branchId}` },
+        () => {
+          loadApps(); // Refetch apps on any change
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId]);
 
   async function loadApps() {
@@ -42,8 +60,8 @@ export function ApplicationsWidget({ branchId }: Props) {
   const statusMap: Record<string, { label: string; color: string }> = {
     'nowe': { label: 'Nowe', color: 'bg-blue-500/10 text-blue-600 border-blue-200' },
     'rozmowa': { label: 'Rozmowa', color: 'bg-orange-500/10 text-orange-600 border-orange-200' },
-    'zatrudniony': { label: 'Zatrudniony', color: 'bg-emerald-500/10 text-emerald-600 border-emerald-200' },
-    'odrzucone': { label: 'Odrzucone', color: 'bg-red-500/10 text-red-600 border-red-200' },
+    'zatrudniony': { label: 'Zatrudniony', color: 'bg-primary/ text-primary border-primary' },
+    'odrzucone': { label: 'Odrzucone', color: 'bg-destructive/ text-destructive border-destructive' },
   };
 
   return (

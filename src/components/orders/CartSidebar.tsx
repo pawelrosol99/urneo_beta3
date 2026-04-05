@@ -222,8 +222,8 @@ export function CartSidebar({ shopId, branchId, onOrderPlaced }: CartSidebarProp
         {/* Shop badge */}
         {cart?.shop && (
           <div className="mx-6 mt-4 flex items-center gap-3 px-4 py-3 rounded-xl bg-muted/40 border border-border/50">
-            <div className="w-8 h-8 rounded-lg bg-green-50 dark:bg-green-950 flex items-center justify-center shrink-0">
-              <Store className="w-4 h-4 text-green-600 dark:text-green-400" />
+            <div className="w-8 h-8 rounded-lg bg-primary/5 dark:bg-primary/5 flex items-center justify-center shrink-0">
+              <Store className="w-4 h-4 text-primary dark:text-primary" />
             </div>
             <div>
               <p className="text-sm font-medium text-foreground">{cart.shop.name}</p>

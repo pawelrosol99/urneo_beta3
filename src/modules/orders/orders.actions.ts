@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAuth, requireAuthSession } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { generateOrderNumber, generateCartNumber } from '@/lib/numbers';
 import type { OrderStatus } from '@/types';
 
@@ -21,7 +21,7 @@ const ORDERS_NOTIFICATION_SELECT = `
       shop:shops!orders_shop_id_fkey(id, name)
     `;
 
-// ── O R D E R S ──────────────────────────────────────────────
+// â”€â”€ O R D E R S â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 async function logHistory(orderId: string, fromStatus: string | null, toStatus: string, userId: string, userName: string) {
   await supabase.from('order_status_history').insert({
@@ -135,21 +135,23 @@ export async function getOrderAction(id: string) {
   const isShopAssigned = authUser.shopRoles?.some((r: { shop_id: string }) => r.shop_id === order.shop_id) ?? false;
   const isBranchAssigned = authUser.companyRoles?.some((r: { branch_id: string | null }) => r.branch_id === order.branch_id) ?? false;
   if (!isSuperAdmin && !isShopAssigned && !isBranchAssigned) {
-    throw new Error('Brak dostępu do tego zamówienia');
+    throw new Error('Brak dostÄ™pu do tego zamĂłwienia');
   }
 
-  const itemsWithStock = await Promise.all(
-    (order.items || []).map(async (item: { product_id: string }) => {
-      const { data: inv } = await supabase
-        .from('inventory')
-        .select('quantity')
-        .eq('product_id', item.product_id)
-        .eq('owner_type', 'SHOP')
-        .eq('owner_id', order.shop_id)
-        .maybeSingle();
-      return { ...item, shop_stock: inv?.quantity ?? 0 };
-    })
-  );
+  const productIds = (order.items || []).map((i: any) => i.product_id);
+  const { data: invList } = await supabase
+    .from('inventory')
+    .select('product_id, quantity')
+    .eq('owner_type', 'SHOP')
+    .eq('owner_id', order.shop_id)
+    .in('product_id', productIds);
+
+  const invMap = new Map((invList || []).map((inv: any) => [inv.product_id, inv.quantity]));
+
+  const itemsWithStock = (order.items || []).map((item: any) => ({
+    ...item,
+    shop_stock: invMap.get(item.product_id) ?? 0,
+  }));
 
   return { ...order, items: itemsWithStock };
 }
@@ -165,7 +167,7 @@ export async function createOrderAction(cart_id: string) {
 
   if (!cart) throw new Error('Cart not found');
   if (!cart.items?.length) throw new Error('Cart is empty');
-  if (!cart.delivery_method) throw new Error('Wybierz formę dostawy');
+  if (!cart.delivery_method) throw new Error('Wybierz formÄ™ dostawy');
 
   const order_number = await generateOrderNumber();
 
@@ -228,27 +230,41 @@ export async function updateOrderStatusAction(id: string, action: 'confirm' | 's
   if (action === 'advance_status') {
     const nextMap: Record<string, string> = { WAITING: 'confirm', IN_PREPARATION: 'send' };
     const nextAction = nextMap[order.status as OrderStatus];
-    if (!nextAction) throw new Error('Nie można zmienić statusu');
+    if (!nextAction) throw new Error('Nie moĹĽna zmieniÄ‡ statusu');
     action = nextAction as 'confirm' | 'send' | 'cancel' | 'toggle_payment' | 'advance_status';
   }
 
   if (action === 'confirm') {
     const isShopUser = authUser.shopRoles?.some((r: { shop_id: string }) => r.shop_id === order.shop_id) ?? false;
-    if (!isShopUser) throw new Error('Tylko użytkownik sklepu może potwierdzić zamówienie');
-    if (order.status !== 'WAITING') throw new Error('Zamówienie musi być w statusie Oczekujące');
+    if (!isShopUser) throw new Error('Tylko uĹĽytkownik sklepu moĹĽe potwierdziÄ‡ zamĂłwienie');
+    if (order.status !== 'WAITING') throw new Error('ZamĂłwienie musi byÄ‡ w statusie OczekujÄ…ce');
+
+    const productIds = order.items.map((i: any) => i.product_id);
+    const { data: invList } = await supabase
+      .from('inventory')
+      .select('id, product_id, quantity')
+      .eq('owner_type', 'SHOP')
+      .eq('owner_id', order.shop_id)
+      .in('product_id', productIds);
+
+    const invMap = new Map<string, { id: string; product_id: string; quantity: number }>((invList || []).map((inv: any) => [inv.product_id, inv]));
+    const updates = [];
 
     for (const item of order.items) {
-      const { data: inv } = await supabase
-        .from('inventory')
-        .select('id, quantity')
-        .eq('product_id', item.product_id)
-        .eq('owner_type', 'SHOP')
-        .eq('owner_id', order.shop_id)
-        .maybeSingle();
-
+      const inv = invMap.get(item.product_id);
       if (inv) {
-        await supabase.from('inventory').update({ quantity: Math.max(0, inv.quantity - item.quantity) }).eq('id', inv.id);
+        updates.push({
+          id: inv.id,
+          product_id: item.product_id,
+          owner_type: 'SHOP',
+          owner_id: order.shop_id,
+          quantity: Math.max(0, inv.quantity - item.quantity),
+        });
       }
+    }
+
+    if (updates.length > 0) {
+      await supabase.from('inventory').upsert(updates);
     }
 
     await supabase.from('orders').update({ status: 'IN_PREPARATION' }).eq('id', id);
@@ -256,35 +272,45 @@ export async function updateOrderStatusAction(id: string, action: 'confirm' | 's
 
   } else if (action === 'send') {
     const isShopUser = authUser.shopRoles?.some((r: { shop_id: string }) => r.shop_id === order.shop_id) ?? false;
-    if (!isShopUser) throw new Error('Tylko użytkownik sklepu może wysłać zamówienie');
-    if (order.status !== 'IN_PREPARATION') throw new Error('Zamówienie musi być w statusie Potwierdzone');
+    if (!isShopUser) throw new Error('Tylko uĹĽytkownik sklepu moĹĽe wysĹ‚aÄ‡ zamĂłwienie');
+    if (order.status !== 'IN_PREPARATION') throw new Error('ZamĂłwienie musi byÄ‡ w statusie Potwierdzone');
 
     await supabase.from('orders').update({ status: 'SENT' }).eq('id', id);
     await logHistory(id, 'IN_PREPARATION', 'SENT', authUser.id, userName);
 
   } else if (action === 'cancel') {
     const isShopUser = authUser.shopRoles?.some((r: { shop_id: string }) => r.shop_id === order.shop_id) ?? false;
-    if (!isShopUser) throw new Error('Tylko użytkownik sklepu może anulować zamówienie');
+    if (!isShopUser) throw new Error('Tylko uĹĽytkownik sklepu moĹĽe anulowaÄ‡ zamĂłwienie');
 
     if (!['WAITING', 'IN_PREPARATION'].includes(order.status)) {
-      throw new Error('Nie można anulować w tym statusie');
+      throw new Error('Nie moĹĽna anulowaÄ‡ w tym statusie');
     }
 
     if (order.status === 'IN_PREPARATION') {
-      for (const item of order.items) {
-        const { data: inv } = await supabase
-          .from('inventory')
-          .select('id, quantity')
-          .eq('product_id', item.product_id)
-          .eq('owner_type', 'SHOP')
-          .eq('owner_id', order.shop_id)
-          .maybeSingle();
+      const productIds = order.items.map((i: any) => i.product_id);
+      const { data: invList } = await supabase
+        .from('inventory')
+        .select('id, product_id, quantity')
+        .eq('owner_type', 'SHOP')
+        .eq('owner_id', order.shop_id)
+        .in('product_id', productIds);
 
-        if (inv) {
-          await supabase.from('inventory').update({ quantity: inv.quantity + item.quantity }).eq('id', inv.id);
-        } else {
-          await supabase.from('inventory').insert({ product_id: item.product_id, owner_type: 'SHOP', owner_id: order.shop_id, quantity: item.quantity });
-        }
+      const invMap = new Map<string, { id: string; product_id: string; quantity: number }>((invList || []).map((inv: any) => [inv.product_id, inv]));
+      const upserts = [];
+
+      for (const item of order.items) {
+        const inv = invMap.get(item.product_id);
+        upserts.push({
+          id: inv ? inv.id : undefined,
+          product_id: item.product_id,
+          owner_type: 'SHOP',
+          owner_id: order.shop_id,
+          quantity: inv ? inv.quantity + item.quantity : item.quantity,
+        });
+      }
+
+      if (upserts.length > 0) {
+        await supabase.from('inventory').upsert(upserts);
       }
     }
 
@@ -295,7 +321,7 @@ export async function updateOrderStatusAction(id: string, action: 'confirm' | 's
     const isBranchAssigned = authUser.companyRoles?.some((r: { branch_id: string | null }) => r.branch_id === order.branch_id) ?? false;
     const isShopAssigned = authUser.shopRoles?.some((r: { shop_id: string }) => r.shop_id === order.shop_id) ?? false;
     if (!isBranchAssigned && !isShopAssigned) {
-      throw new Error('Brak uprawnień do zmiany statusu płatności');
+      throw new Error('Brak uprawnieĹ„ do zmiany statusu pĹ‚atnoĹ›ci');
     }
 
     const currentPayStatus = order.payment_status || 'UNPAID';
@@ -319,31 +345,38 @@ export async function receiveOrderAction(id: string) {
     .single();
 
   if (!order) throw new Error('Order not found');
-  if (order.status !== 'SENT') throw new Error('Zamówienie musi mieć status Wysłane');
+  if (order.status !== 'SENT') throw new Error('ZamĂłwienie musi mieÄ‡ status WysĹ‚ane');
 
   const isBranchUser = authUser.companyRoles?.some((r: { branch_id: string | null }) => r.branch_id === order.branch_id) ?? false;
   if (!isBranchUser) throw new Error('Forbidden');
 
-  for (const item of order.items) {
-    if (!item.product_id) continue;
-
-    const { data: inv } = await supabase
+  const productIds = order.items.filter((i: any) => i.product_id).map((i: any) => i.product_id);
+  
+  if (productIds.length > 0) {
+    const { data: invList } = await supabase
       .from('inventory')
-      .select('id, quantity')
-      .eq('product_id', item.product_id)
+      .select('id, product_id, quantity')
       .eq('owner_type', 'BRANCH')
       .eq('owner_id', order.branch_id)
-      .maybeSingle();
+      .in('product_id', productIds);
 
-    if (inv) {
-      await supabase.from('inventory').update({ quantity: inv.quantity + item.quantity }).eq('id', inv.id);
-    } else {
-      await supabase.from('inventory').insert({
+    const invMap = new Map<string, { id: string; product_id: string; quantity: number }>((invList || []).map((inv: any) => [inv.product_id, inv]));
+    const upserts = [];
+
+    for (const item of order.items) {
+      if (!item.product_id) continue;
+      const inv = invMap.get(item.product_id);
+      upserts.push({
+        id: inv ? inv.id : undefined,
         product_id: item.product_id,
         owner_type: 'BRANCH',
         owner_id: order.branch_id,
-        quantity: item.quantity,
+        quantity: inv ? inv.quantity + item.quantity : item.quantity,
       });
+    }
+
+    if (upserts.length > 0) {
+      await supabase.from('inventory').upsert(upserts);
     }
   }
 
@@ -365,9 +398,9 @@ export async function receiveOrderAction(id: string) {
   return updated;
 }
 
-// ── C A R T S ────────────────────────────────────────────────
+// â”€â”€ C A R T S â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-/** Zwraca aktywne koszyki użytkownika; przy braku sesji zwraca []. */
+/** Zwraca aktywne koszyki uĹĽytkownika; przy braku sesji zwraca []. */
 export async function getActiveCartsAction() {
   const authUser = await requireAuthSession();
 

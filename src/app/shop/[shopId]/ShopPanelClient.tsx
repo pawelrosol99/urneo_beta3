@@ -90,8 +90,8 @@ export function ShopPanelClient({ shopId, initialData }: { shopId: string, initi
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-green-50 dark:bg-green-950 flex items-center justify-center">
-            <Store className="w-5 h-5 text-green-600 dark:text-green-400" />
+          <div className="w-10 h-10 rounded-xl bg-primary/5 dark:bg-primary/5 flex items-center justify-center">
+            <Store className="w-5 h-5 text-primary dark:text-primary" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-foreground">{shop.name}</h1>

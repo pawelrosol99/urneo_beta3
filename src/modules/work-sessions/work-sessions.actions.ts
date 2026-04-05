@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { dayOfWeekMon0FromIsoDate } from '@/modules/shift-schemes/shift-resolver';
 import { getShiftDayForUserAction, getAbsenceForDateAction } from '@/modules/shift-schemes/shift-schemes.actions';
 
@@ -36,9 +36,10 @@ async function buildSessionInsertPayload(
   forceDespiteAbsence: boolean
 ) {
   const today = warsawTodayIso();
-  const [shift, absence] = await Promise.all([
+  const [shift, absence, activePeriodRes] = await Promise.all([
     getShiftDayForUserAction(userId, branchId, today),
     getAbsenceForDateAction(userId, branchId, today),
+    supabase.from('payroll_periods').select('id').eq('branch_id', branchId).eq('status', 'OPEN').maybeSingle(),
   ]);
 
   if (absence && !forceDespiteAbsence) {
@@ -50,11 +51,13 @@ async function buildSessionInsertPayload(
   }
 
   const dow = dayOfWeekMon0FromIsoDate(today);
+  const activePeriodId = activePeriodRes?.data?.id ?? null;
 
   const base: Record<string, unknown> = {
     user_id: userId,
     company_id: companyId,
     branch_id: branchId,
+    period_id: activePeriodId,
     started_at: new Date().toISOString(),
     hourly_rate_multiplier: 1,
     premium_percent: null,
@@ -90,7 +93,7 @@ export async function previewWorkSessionStartAction(branchId: string) {
     .eq('branch_id', branchId)
     .maybeSingle();
 
-  if (!role) throw new Error('Nie jesteś przypisany do tego oddziału');
+  if (!role) throw new Error('Nie jesteĹ› przypisany do tego oddziaĹ‚u');
 
   const today = warsawTodayIso();
   const [shift, absence] = await Promise.all([
@@ -111,7 +114,7 @@ export async function getWorkSessionsAction(branchId: string): Promise<{ active:
     .eq('branch_id', branchId)
     .limit(1);
 
-  if (!roles?.length) throw new Error('Nie jesteś przypisany do tego oddziału');
+  if (!roles?.length) throw new Error('Nie jesteĹ› przypisany do tego oddziaĹ‚u');
 
   const { data: sessions, error } = await supabase
     .from('work_sessions')
@@ -139,7 +142,7 @@ export async function startWorkSessionAction(branchId: string, options?: { force
     .eq('branch_id', branchId)
     .maybeSingle();
 
-  if (!role) throw new Error('Nie jesteś przypisany do tego oddziału');
+  if (!role) throw new Error('Nie jesteĹ› przypisany do tego oddziaĹ‚u');
 
   const { data: active } = await supabase
     .from('work_sessions')
@@ -149,13 +152,13 @@ export async function startWorkSessionAction(branchId: string, options?: { force
     .is('ended_at', null)
     .maybeSingle();
 
-  if (active) throw new Error('Masz już aktywną sesję. Zakończ ją przed rozpoczęciem nowej.');
+  if (active) throw new Error('Masz juĹĽ aktywnÄ… sesjÄ™. ZakoĹ„cz jÄ… przed rozpoczÄ™ciem nowej.');
 
   const payload = await buildSessionInsertPayload(authUser.id, branchId, role.company_id, !!options?.forceDespiteAbsence);
   if (payload.blocked) {
     const t = payload.absence?.type === 'SICK_LEAVE' ? 'zwolnienie lekarskie' : 'urlop';
     const err = new Error(
-      `Na dziś masz zaplanowany ${t}. Oznacz, czy mimo to rozpocząć pracę.`
+      `Na dziĹ› masz zaplanowany ${t}. Oznacz, czy mimo to rozpoczÄ…Ä‡ pracÄ™.`
     ) as Error & { code?: string; absenceType?: string; leaveRequestId?: string };
     err.code = 'ABSENCE';
     err.absenceType = payload.absence?.type;
@@ -235,7 +238,7 @@ export async function toggleGlobalWorkSessionAction(options?: { forceDespiteAbse
     .not('branch_id', 'is', null)
     .limit(1);
 
-  if (!roles || roles.length === 0) throw new Error('Nie jesteś pracownikiem żadnego oddziału.');
+  if (!roles || roles.length === 0) throw new Error('Nie jesteĹ› pracownikiem ĹĽadnego oddziaĹ‚u.');
   const role = roles[0];
   const branchId = role.branch_id as string;
 
@@ -243,7 +246,7 @@ export async function toggleGlobalWorkSessionAction(options?: { forceDespiteAbse
   if (payload.blocked) {
     const t = payload.absence?.type === 'SICK_LEAVE' ? 'zwolnienie lekarskie' : 'urlop';
     const err = new Error(
-      `Na dziś masz zaplanowany ${t}. Oznacz, czy mimo to rozpocząć pracę.`
+      `Na dziĹ› masz zaplanowany ${t}. Oznacz, czy mimo to rozpoczÄ…Ä‡ pracÄ™.`
     ) as Error & { code?: string; absenceType?: string; leaveRequestId?: string };
     err.code = 'ABSENCE';
     err.absenceType = payload.absence?.type;

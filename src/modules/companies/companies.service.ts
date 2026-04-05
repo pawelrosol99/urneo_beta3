@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { generateCompanyNumber, generateBranchNumber } from '@/lib/numbers';
 import type { SubscriptionType } from '@/types';
 
@@ -126,13 +126,13 @@ export async function getCompanyWithBranchesAndUsers(companyId: string) {
     : { data: null };
 
   const creatorRole = creator
-    ? (roles || []).find((r) => r.user_id === creator.id && r.branch_id === null)
+    ? (roles || []).find((r: any) => r.user_id === creator.id && r.branch_id === null)
     : null;
 
   const companyRoleByUser = new Map<string, { role: string; roleRowId: string }>();
   const branchRolesByUser = new Map<string, { branch_id: string; branch_name: string; role: string; roleRowId: string }[]>();
   for (const r of roles ?? []) {
-    const branch = (branches || []).find((b) => b.id === r.branch_id);
+    const branch = (branches || []).find((b: any) => b.id === r.branch_id);
     if (r.branch_id) {
       const arr = branchRolesByUser.get(r.user_id) ?? [];
       arr.push({ branch_id: r.branch_id, branch_name: branch?.name ?? '', role: r.role, roleRowId: r.id });
@@ -142,7 +142,7 @@ export async function getCompanyWithBranchesAndUsers(companyId: string) {
     }
   }
 
-  const companyEmployees = (companyUsers ?? []).map((u) => ({
+  const companyEmployees = (companyUsers ?? []).map((u: any) => ({
     user: {
       id: u.id,
       user_number: u.user_number,

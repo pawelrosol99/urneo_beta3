@@ -1,7 +1,7 @@
-'use server';
+﻿'use server';
 
 import { requireSuperAdmin } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { getThemesAction } from '@/modules/themes/themes.actions';
 
 export async function getSettingsAction(): Promise<Record<string, string>> {

@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { FUNERAL_EVENT_TYPES, DEFAULT_EVENT_COLORS, type BranchFuneralEventColors } from './funerals.event-colors';
 
 export type FuneralEventType = 'BODY_PICKUP' | 'CREMATION' | 'FAREWELL';
@@ -115,20 +115,20 @@ async function nextFuneralNumber(branchId: string): Promise<string> {
   return `${branchNum}/POG-${String(next).padStart(3, '0')}`;
 }
 
-/** Zwraca następny numer pogrzebu dla oddziału (do podglądu w formularzu przed zapisem). */
+/** Zwraca nastÄ™pny numer pogrzebu dla oddziaĹ‚u (do podglÄ…du w formularzu przed zapisem). */
 export async function getNextFuneralNumberAction(branchId: string): Promise<string> {
   const authUser = await requireAuth();
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnieĹ„');
   return nextFuneralNumber(branchId);
 }
 
 export async function getFuneralsAction(branchId: string): Promise<Funeral[]> {
   const authUser = await requireAuth();
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnieĹ„');
 
   const { data: rows, error } = await supabase
     .from('funerals')
@@ -150,63 +150,85 @@ export async function getFuneralsAction(branchId: string): Promise<Funeral[]> {
   let linkIds: string[] = [];
   let productIds: string[] = [];
   if (allFp?.length) {
-    linkIds = [...new Set(allFp.map((r: { branch_funeral_link_id: string }) => r.branch_funeral_link_id))];
-    productIds = [...new Set(allFp.map((r: { product_id: string }) => r.product_id))];
+    linkIds = Array.from(new Set(allFp.map((r: any) => r.branch_funeral_link_id as string)));
+    productIds = Array.from(new Set(allFp.map((r: any) => r.product_id as string)));
   }
   const [linksRes, prodsRes] = await Promise.all([
     linkIds.length ? supabase.from('branch_funeral_links').select('id, name').in('id', linkIds) : { data: [] },
     productIds.length ? supabase.from('products').select('id, name, product_number').in('id', productIds) : { data: [] },
   ]);
   const linkMap = new Map((linksRes.data ?? []).map((l: { id: string; name: string }) => [l.id, l.name]));
-  const prodMap = new Map((prodsRes.data ?? []).map((p: { id: string; name: string; product_number?: string }) => [p.id, { name: p.name, number: p.product_number }]));
+  const prodMap = new Map<string, { name: string; number?: string }>((prodsRes.data ?? []).map((p: any) => [p.id, { name: p.name, number: p.product_number }]));
 
-  const withRelations = await Promise.all(
-    funerals.map(async (f) => {
-      const [vehiclesRes, employeesRes, eventsRes] = await Promise.all([
-        supabase.from('funeral_vehicles').select('vehicle_id').eq('funeral_id', f.id),
-        supabase.from('funeral_employees').select('user_id').eq('funeral_id', f.id),
-        supabase.from('funeral_events').select('*').eq('funeral_id', f.id).order('scheduled_at'),
-      ]);
-      const vehicleIds = (vehiclesRes.data ?? []).map((r: { vehicle_id: string }) => r.vehicle_id);
-      const userIds = (employeesRes.data ?? []).map((r: { user_id: string }) => r.user_id);
-      let vehicles: { id: string; name: string; vehicle_number?: string }[] = [];
-      let employees: { user_id: string; first_name: string; last_name: string }[] = [];
-      if (vehicleIds.length) {
-        const { data: v } = await supabase.from('vehicles').select('id, name, vehicle_number').in('id', vehicleIds);
-        vehicles = v ?? [];
-      }
-      if (userIds.length) {
-        const { data: u } = await supabase.from('users').select('id, first_name, last_name').in('id', userIds);
-        employees = (u ?? []).map((x: { id: string; first_name: string; last_name: string }) => ({
-          user_id: x.id,
-          first_name: x.first_name,
-          last_name: x.last_name,
-        }));
-      }
-      const products: FuneralProduct[] = (allFp ?? [])
-        .filter((r: { funeral_id: string }) => r.funeral_id === f.id)
-        .map((r: { id: string; funeral_id: string; branch_funeral_link_id: string; product_id: string; quantity: number; unit_price: number }) => ({
-          id: r.id,
-          funeral_id: r.funeral_id,
-          branch_funeral_link_id: r.branch_funeral_link_id,
-          link_name: linkMap.get(r.branch_funeral_link_id),
-          product_id: r.product_id,
-          product_name: prodMap.get(r.product_id)?.name,
-          product_number: prodMap.get(r.product_id)?.number,
-          quantity: r.quantity,
-          unit_price: r.unit_price,
-        }));
-      const { partner_company, ...rest } = f;
-      return {
-        ...rest,
-        partner_company: partner_company ?? null,
-        vehicles,
-        employees,
-        events: eventsRes.data ?? [],
-        products,
-      } as Funeral;
-    })
-  );
+  const [vehiclesRes, employeesRes, eventsRes] = await Promise.all([
+    funeralIds.length ? supabase.from('funeral_vehicles').select('funeral_id, vehicle_id').in('funeral_id', funeralIds) : { data: [] },
+    funeralIds.length ? supabase.from('funeral_employees').select('funeral_id, user_id').in('funeral_id', funeralIds) : { data: [] },
+    funeralIds.length ? supabase.from('funeral_events').select('*').in('funeral_id', funeralIds).order('scheduled_at') : { data: [] },
+  ]);
+
+  const allVehicleIds = Array.from(new Set((vehiclesRes.data ?? []).map((r: any) => r.vehicle_id)));
+  const allUserIds = Array.from(new Set((employeesRes.data ?? []).map((r: any) => r.user_id)));
+
+  const [vRes, uRes] = await Promise.all([
+    allVehicleIds.length ? supabase.from('vehicles').select('id, name, vehicle_number').in('id', allVehicleIds) : { data: [] },
+    allUserIds.length ? supabase.from('users').select('id, first_name, last_name').in('id', allUserIds) : { data: [] },
+  ]);
+
+  const vehiclesMap = new Map((vRes.data ?? []).map((v: any) => [v.id, v]));
+  const usersMap = new Map((uRes.data ?? []).map((u: any) => [u.id, u]));
+
+  const fvMap = new Map<string, any[]>();
+  for (const row of (vehiclesRes.data ?? [])) {
+    if (!fvMap.has(row.funeral_id)) fvMap.set(row.funeral_id, []);
+    const vInfo = vehiclesMap.get(row.vehicle_id);
+    if (vInfo) fvMap.get(row.funeral_id)!.push(vInfo);
+  }
+
+  const fuMap = new Map<string, any[]>();
+  for (const row of (employeesRes.data ?? [])) {
+    if (!fuMap.has(row.funeral_id)) fuMap.set(row.funeral_id, []);
+    const uInfo = usersMap.get(row.user_id) as { id: string; first_name: string; last_name: string } | undefined;
+    if (uInfo) {
+      fuMap.get(row.funeral_id)!.push({
+        user_id: uInfo.id,
+        first_name: uInfo.first_name,
+        last_name: uInfo.last_name,
+      });
+    }
+  }
+
+  const feMap = new Map<string, any[]>();
+  for (const row of (eventsRes.data ?? [])) {
+    if (!feMap.has(row.funeral_id)) feMap.set(row.funeral_id, []);
+    feMap.get(row.funeral_id)!.push(row);
+  }
+
+  const withRelations = funerals.map((f) => {
+    const products: FuneralProduct[] = (allFp ?? [])
+      .filter((r: { funeral_id: string }) => r.funeral_id === f.id)
+      .map((r: { id: string; funeral_id: string; branch_funeral_link_id: string; product_id: string; quantity: number; unit_price: number }) => ({
+        id: r.id,
+        funeral_id: r.funeral_id,
+        branch_funeral_link_id: r.branch_funeral_link_id,
+        link_name: linkMap.get(r.branch_funeral_link_id),
+        product_id: r.product_id,
+        product_name: prodMap.get(r.product_id)?.name,
+        product_number: prodMap.get(r.product_id)?.number,
+        quantity: r.quantity,
+        unit_price: r.unit_price,
+      }));
+      
+    const { partner_company, ...rest } = f;
+    return {
+      ...rest,
+      partner_company: partner_company ?? null,
+      vehicles: fvMap.get(f.id) || [],
+      employees: fuMap.get(f.id) || [],
+      events: feMap.get(f.id) || [],
+      products,
+    } as Funeral;
+  });
+
   return withRelations;
 }
 
@@ -249,14 +271,14 @@ export async function getFuneralByIdAction(funeralId: string): Promise<Funeral |
     .eq('funeral_id', funeralId);
   let products: FuneralProduct[] = [];
   if (fpRows?.length) {
-    const linkIds = [...new Set(fpRows.map((r: { branch_funeral_link_id: string }) => r.branch_funeral_link_id))];
-    const productIds = [...new Set(fpRows.map((r: { product_id: string }) => r.product_id))];
+    const linkIds = Array.from(new Set(fpRows.map((r: any) => r.branch_funeral_link_id as string)));
+    const productIds = Array.from(new Set(fpRows.map((r: any) => r.product_id as string)));
     const [linksRes, prodsRes] = await Promise.all([
       supabase.from('branch_funeral_links').select('id, name').in('id', linkIds),
       supabase.from('products').select('id, name, product_number').in('id', productIds),
     ]);
     const linkMap = new Map((linksRes.data ?? []).map((l: { id: string; name: string }) => [l.id, l.name]));
-    const prodMap = new Map((prodsRes.data ?? []).map((p: { id: string; name: string; product_number?: string }) => [p.id, { name: p.name, number: p.product_number }]));
+    const prodMap = new Map<string, { name: string; number?: string }>((prodsRes.data ?? []).map((p: any) => [p.id, { name: p.name, number: p.product_number }]));
     products = fpRows.map((r: { id: string; funeral_id: string; branch_funeral_link_id: string; product_id: string; quantity: number; unit_price: number }) => ({
       id: r.id,
       funeral_id: r.funeral_id,
@@ -283,8 +305,8 @@ export async function getFuneralByIdAction(funeralId: string): Promise<Funeral |
 export async function getFuneralEventsForDayAction(branchId: string, date: string): Promise<{ event: FuneralEvent; funeral: any }[]> {
   const authUser = await requireAuth();
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnieĹ„');
 
   const { data: funeralIds } = await supabase.from('funerals').select('id').eq('branch_id', branchId);
   const ids = (funeralIds ?? []).map((r: { id: string }) => r.id);
@@ -302,7 +324,7 @@ export async function getFuneralEventsForDayAction(branchId: string, date: strin
   if (error) throw new Error(error.message);
   if (!events?.length) return [];
 
-  const funeralIdList = [...new Set(events.map((e: { funeral_id: string }) => e.funeral_id))];
+  const funeralIdList = Array.from(new Set(events.map((e: any) => e.funeral_id as string)));
   const { data: funerals } = await supabase.from('funerals').select(`
     *,
     partner_company:partner_companies!partner_company_id(name),
@@ -319,7 +341,7 @@ export async function getFuneralEventsForDayAction(branchId: string, date: strin
   }));
 }
 
-/** Jeden POST: lista spraw + wydarzenia dnia + kolory (ładowanie zakładki Pogrzeby / bootstrap oddziału). */
+/** Jeden POST: lista spraw + wydarzenia dnia + kolory (Ĺ‚adowanie zakĹ‚adki Pogrzeby / bootstrap oddziaĹ‚u). */
 export async function getFuneralsTabBootstrapAction(branchId: string, scheduleDateIso: string) {
   const [funerals, dayEvents, eventColors] = await Promise.all([
     getFuneralsAction(branchId),
@@ -388,8 +410,8 @@ export interface CreateFuneralInput {
 
 export async function createFuneralAction(input: CreateFuneralInput): Promise<Funeral> {
   const authUser = await requireAuth();
-  if (!canAccessBranch(authUser, input.branch_id, input.company_id)) throw new Error('Brak uprawnień');
-  if (!input.deceased_first_name?.trim()) throw new Error('Imię zmarłego jest wymagane');
+  if (!canAccessBranch(authUser, input.branch_id, input.company_id)) throw new Error('Brak uprawnieĹ„');
+  if (!input.deceased_first_name?.trim()) throw new Error('ImiÄ™ zmarĹ‚ego jest wymagane');
 
   const funeralNumber = await nextFuneralNumber(input.branch_id);
   const now = new Date().toISOString();
@@ -594,7 +616,7 @@ export async function updateFuneralAction(funeralId: string, data: UpdateFuneral
   const authUser = await requireAuth();
   const { data: f } = await supabase.from('funerals').select('branch_id, company_id').eq('id', funeralId).single();
   if (!f) throw new Error('Nie znaleziono pogrzebu');
-  if (!canAccessBranch(authUser, f.branch_id, f.company_id)) throw new Error('Brak uprawnień');
+  if (!canAccessBranch(authUser, f.branch_id, f.company_id)) throw new Error('Brak uprawnieĹ„');
 
   const { vehicle_ids, employee_ids, cremation_employee_ids, cremation_vehicle_ids, funeral_products: fpInput, ...rest } = data;
   const updates: Record<string, unknown> = { ...rest, updated_at: new Date().toISOString() };
@@ -720,7 +742,7 @@ export async function getFuneralEditHistoryAction(funeralId: string): Promise<Fu
 
   if (error) return [];
   const entries = data ?? [];
-  const userIds = [...new Set(entries.map((e: { edited_by_user_id: string | null }) => e.edited_by_user_id).filter(Boolean))];
+  const userIds = Array.from(new Set(entries.map((e: any) => e.edited_by_user_id).filter(Boolean))) as string[];
   const userMap = new Map<string, { first_name: string; last_name: string }>();
   if (userIds.length) {
     const { data: users } = await supabase.from('users').select('id, first_name, last_name').in('id', userIds);
@@ -737,8 +759,8 @@ export async function getFuneralEditHistoryAction(funeralId: string): Promise<Fu
 export async function getBranchFuneralEventColorsAction(branchId: string): Promise<BranchFuneralEventColors> {
   const authUser = await requireAuth();
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnieĹ„');
 
   const { data: rows } = await supabase
     .from('branch_funeral_event_colors')
@@ -759,8 +781,8 @@ export async function updateBranchFuneralEventColorsAction(
 ): Promise<void> {
   const authUser = await requireAuth();
   const { data: branch } = await supabase.from('branches').select('company_id').eq('id', branchId).single();
-  if (!branch) throw new Error('Nie znaleziono oddziału');
-  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnień');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
+  if (!canAccessBranch(authUser, branchId, branch.company_id)) throw new Error('Brak uprawnieĹ„');
 
   const now = new Date().toISOString();
   for (const eventType of FUNERAL_EVENT_TYPES) {

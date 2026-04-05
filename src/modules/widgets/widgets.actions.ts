@@ -1,6 +1,6 @@
 'use server';
 
-import { supabase, supabaseAdmin } from '@/lib/supabase';
+import { supabaseAdmin, supabaseAdmin as supabase } from '@/lib/supabase';
 import { requireAuth } from '@/modules/auth/auth.service';
 import { revalidatePath } from 'next/cache';
 
@@ -16,7 +16,7 @@ export async function getWidgetsAction() {
 
 export async function toggleWidgetAction(id: string, isEnabled: boolean) {
   const user = await requireAuth();
-  if (user.global_role !== 'SUPERADMIN') throw new Error('Brak uprawnień');
+  if (user.global_role !== 'SUPERADMIN') throw new Error('Brak uprawnieĹ„');
 
   const { error } = await supabaseAdmin
     .from('widgets')
@@ -30,7 +30,7 @@ export async function toggleWidgetAction(id: string, isEnabled: boolean) {
 
 export async function deleteWidgetAction(id: string) {
   const user = await requireAuth();
-  if (user.global_role !== 'SUPERADMIN') throw new Error('Brak uprawnień');
+  if (user.global_role !== 'SUPERADMIN') throw new Error('Brak uprawnieĹ„');
 
   const { error } = await supabaseAdmin.from('widgets').delete().eq('id', id);
   if (error) throw new Error(error.message);
@@ -53,14 +53,14 @@ export async function getDashboardWidgetsAction(params: { branchId?: string; sho
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   
-  return (data || []).filter(dw => dw.widget?.is_enabled);
+  return (data || []).filter((dw: any) => dw.widget?.is_enabled);
 }
 
 export async function saveDashboardLayoutAction(widgets: any[]) {
   const user = await requireAuth();
   
   // Custom validation and data cleaning for multitenancy
-  const toUpsert = widgets.map(w => {
+  const toUpsert = widgets.map((w: any) => {
     // We strip 'id' to let the unique constraint (user_id, branch_id, widget_id) handle the upsert.
     // This avoids "null value in column id" errors in bulk PostgREST requests.
     const { id, widget, ...rest } = w;
@@ -72,7 +72,7 @@ export async function saveDashboardLayoutAction(widgets: any[]) {
 
     // If branch_id is provided, verify user has access (unless SUPERADMIN)
     if (clean.branch_id && user.global_role !== 'SUPERADMIN') {
-      const hasAccess = user.companyRoles.some(r => r.branch_id === clean.branch_id);
+      const hasAccess = user.companyRoles.some((r: any) => r.branch_id === clean.branch_id);
       if (!hasAccess) throw new Error('Forbidden: Branch mismatch');
     }
 
@@ -127,7 +127,7 @@ export async function addBranchNoteAction(branchId: string, content: string, isI
   
   // Multitenancy Check
   if (user.global_role !== 'SUPERADMIN') {
-    const hasAccess = user.companyRoles.some(r => r.branch_id === branchId);
+    const hasAccess = user.companyRoles.some((r: any) => r.branch_id === branchId);
     if (!hasAccess) throw new Error('Forbidden');
   }
 
@@ -152,7 +152,7 @@ export async function deleteBranchNoteAction(id: string) {
     .single();
 
   if (existing && user.global_role !== 'SUPERADMIN') {
-    const hasAccess = user.companyRoles.some(r => r.branch_id === existing.branch_id);
+    const hasAccess = user.companyRoles.some((r: any) => r.branch_id === existing.branch_id);
     if (!hasAccess) throw new Error('Forbidden');
   }
 
@@ -183,7 +183,7 @@ export async function updateJobApplicationStatusAction(id: string, status: strin
     .single();
 
   if (existing && user.global_role !== 'SUPERADMIN') {
-    const hasAccess = user.companyRoles.some(r => r.branch_id === existing.branch_id);
+    const hasAccess = user.companyRoles.some((r: any) => r.branch_id === existing.branch_id);
     if (!hasAccess) throw new Error('Forbidden');
   }
 

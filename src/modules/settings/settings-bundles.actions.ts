@@ -1,4 +1,4 @@
-'use server';
+﻿'use server';
 
 import { getBranchFuneralLinksAction } from '@/modules/funeral-links/funeral-links.actions';
 import { getCategoriesDataAction } from '@/modules/categories/categories.actions';
@@ -7,7 +7,7 @@ import type { BranchFuneralLink } from '@/modules/funeral-links/funeral-links.ac
 import type { Category, CategoryGroup } from '@/types';
 import type { BranchFuneralEventColors } from '@/modules/funerals/funerals.event-colors';
 
-/** Jeden POST zamiast trzech równoległych akcji w „Ustawieniach oddziału”. */
+/** Jeden POST zamiast trzech rĂłwnolegĹ‚ych akcji w â€žUstawieniach oddziaĹ‚uâ€ť. */
 export async function getBranchGeneralSettingsBundleAction(branchId: string, companyId: string): Promise<{
   links: BranchFuneralLink[];
   groups: CategoryGroup[];

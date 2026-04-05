@@ -109,7 +109,7 @@ export default function OrderDetailPage({ params }: { params: Promise<{ id: stri
   const PayIcon = order.payment_method === 'TRANSFER' ? CreditCard
     : order.payment_method === 'CASH' ? Banknote
     : CircleDollarSign;
-  const payColor = order.payment_status === 'PAID' ? 'text-green-500' : 'text-amber-500';
+  const payColor = order.payment_status === 'PAID' ? 'text-primary' : 'text-amber-500';
   const payLabel = order.payment_status === 'PAID' ? 'Opłacone' : 'Nieopłacone';
 
   return (

@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAuth, requireAuthSession } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { generateProductNumber, generateServiceNumber } from '@/lib/numbers';
 import type { Category, CategoryGroup } from '@/types';
 
@@ -96,7 +96,7 @@ export async function getInventoryAction(owner_type: 'SHOP' | 'BRANCH', owner_id
 }
 
 /**
- * Jeden POST zamiast dwóch równoległych Server Actions (magazyn + kategorie).
+ * Jeden POST zamiast dwĂłch rĂłwnolegĹ‚ych Server Actions (magazyn + kategorie).
  * Promise.all wykonywane po stronie serwera.
  */
 export async function getWarehouseViewDataAction(
@@ -145,7 +145,7 @@ export async function getWarehouseViewDataAction(
     const productRes = await productQuery.limit(5000);
     if (productRes.error) throw new Error(productRes.error.message);
     productIds = (productRes.data ?? []).map((p: { id: string }) => p.id);
-    if (productIds.length === 0) {
+    if (!productIds || productIds.length === 0) {
       const [groupsRes, catRes] = await Promise.all([
         supabase.from('category_groups').select('*').order('name'),
         categoriesQuery,
@@ -229,7 +229,7 @@ export async function updateInventoryQuantityAction(product_id: string, owner_ty
   return result.data;
 }
 
-/** Przywraca ilości na magazynie oddziału (np. po anulowaniu pogrzebu). */
+/** Przywraca iloĹ›ci na magazynie oddziaĹ‚u (np. po anulowaniu pogrzebu). */
 export async function restoreInventoryQuantitiesAction(
   branchId: string,
   items: { product_id: string; quantity: number }[]

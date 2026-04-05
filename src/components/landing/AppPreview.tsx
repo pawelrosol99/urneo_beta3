@@ -264,8 +264,8 @@ export function AppPreviewStore() {
             <ul className="space-y-1 flex-1 text-[9px] text-foreground">
               {['Panel sklepu', 'Magazyn', 'Zamówienia', 'Pracownicy'].map((f) => (
                 <li key={f} className="flex items-center gap-1.5">
-                  <div className="w-2.5 h-2.5 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center shrink-0">
-                    <Check className="w-1.5 h-1.5 text-green-600 dark:text-green-400" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-green-100 dark:bg-primary/5 flex items-center justify-center shrink-0">
+                    <Check className="w-1.5 h-1.5 text-primary dark:text-primary" />
                   </div>
                   {f}
                 </li>

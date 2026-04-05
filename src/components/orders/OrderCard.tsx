@@ -11,8 +11,9 @@ import {
   Package, ChevronDown, Truck, Building2, Store,
   CreditCard, Banknote, CircleDollarSign,
   X, CheckCircle2, Clock, History, SendHorizontal, Link2,
-  MapPin, Phone,
+  MapPin, Phone, Printer,
 } from 'lucide-react';
+import { GenerateDocumentModal } from '@/components/documents/GenerateDocumentModal';
 import type { Order, OrderStatusHistoryEntry } from '@/types';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -38,13 +39,13 @@ const STATUS_CARD: Record<string, string> = {
   WAITING:        'border-l-4 border-l-amber-400 bg-amber-400/[0.07]',
   IN_PREPARATION: 'border-l-4 border-l-blue-400 bg-blue-400/[0.07]',
   SENT:           'border-l-4 border-l-orange-400 bg-orange-400/[0.07]',
-  RECEIVED:       'border-l-4 border-l-green-400 bg-green-400/[0.07]',
+  RECEIVED:       'border-l-4 border-l-green-400 bg-primary/[0.07]',
   CANCELLED:      'border-l-4 border-l-muted-foreground/30',
 };
 
 // Icon color for payment status
 function paymentIconColor(payStatus: string | null | undefined): string {
-  return payStatus === 'PAID' ? 'text-green-500' : 'text-amber-500';
+  return payStatus === 'PAID' ? 'text-primary' : 'text-amber-500';
 }
 
 function formatHistoryLabel(status: string): string {
@@ -78,6 +79,7 @@ export function OrderCard({ order, isShopUser, isBranchUser, onUpdated }: OrderC
   const [showHistory, setShowHistory] = useState(false);
   const [loading, setLoading] = useState(false);
   const [orderDetail, setOrderDetail] = useState<Order | null>(null);
+  const [docModalOpen, setDocModalOpen] = useState(false);
 
   const canConfirm = isShopUser && order.status === 'WAITING';
   const canSend = isShopUser && order.status === 'IN_PREPARATION';
@@ -234,6 +236,13 @@ export function OrderCard({ order, isShopUser, isBranchUser, onUpdated }: OrderC
               </button>
             )}
             <button
+              onClick={(e) => { e.stopPropagation(); setDocModalOpen(true); }}
+              title="Drukuj / Generuj Umowę"
+              className="w-7 h-7 rounded-xl flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+            >
+              <Printer className="w-3.5 h-3.5" />
+            </button>
+            <button
               onClick={copyLink}
               title="Kopiuj link"
               className="w-7 h-7 rounded-xl flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
@@ -251,10 +260,10 @@ export function OrderCard({ order, isShopUser, isBranchUser, onUpdated }: OrderC
             <div className="flex flex-col md:flex-row gap-4 pt-5 mb-6">
               
               {/* Highlighted Primary Entity (The other party of the transaction) */}
-              <div className={`flex-1 rounded-2xl p-5 border shadow-sm flex flex-col ${isBranchUser ? 'bg-green-500/5 border-green-500/20' : 'bg-blue-500/5 border-blue-500/20'}`}>
+              <div className={`flex-1 rounded-2xl p-5 border shadow-sm flex flex-col ${isBranchUser ? 'bg-primary/ border-primary' : 'bg-blue-500/5 border-blue-500/20'}`}>
                 <div className="flex items-center gap-2 mb-3">
-                  {isBranchUser ? <Store className={`w-4 h-4 ${isBranchUser ? 'text-green-600 dark:text-green-500' : 'text-blue-600 dark:text-blue-500'}`} /> : <Building2 className={`w-4 h-4 ${isBranchUser ? 'text-green-600 dark:text-green-500' : 'text-blue-600 dark:text-blue-500'}`} />}
-                  <h4 className={`text-[10px] font-bold uppercase tracking-wider ${isBranchUser ? 'text-green-700 dark:text-green-500' : 'text-blue-700 dark:text-blue-500'}`}>
+                  {isBranchUser ? <Store className={`w-4 h-4 ${isBranchUser ? 'text-primary dark:text-primary' : 'text-blue-600 dark:text-blue-500'}`} /> : <Building2 className={`w-4 h-4 ${isBranchUser ? 'text-primary dark:text-primary' : 'text-blue-600 dark:text-blue-500'}`} />}
+                  <h4 className={`text-[10px] font-bold uppercase tracking-wider ${isBranchUser ? 'text-primary dark:text-primary' : 'text-blue-700 dark:text-blue-500'}`}>
                     {isBranchUser ? 'Kupujesz od: Sklep' : 'Zamówienie z: Oddział'}
                   </h4>
                 </div>
@@ -328,7 +337,7 @@ export function OrderCard({ order, isShopUser, isBranchUser, onUpdated }: OrderC
                         >
                           <PayIcon className="w-4 h-4" />
                           {PAYMENT_LABELS[order.payment_method] || order.payment_method}
-                          <span className={`px-1.5 py-0.5 ml-1 rounded text-[10px] font-bold ${order.payment_status === 'PAID' ? 'bg-green-500/10 text-green-600' : 'bg-amber-500/10 text-amber-600'}`}>
+                          <span className={`px-1.5 py-0.5 ml-1 rounded text-[10px] font-bold ${order.payment_status === 'PAID' ? 'bg-primary/ text-primary' : 'bg-amber-500/10 text-amber-600'}`}>
                             {payLabel}
                           </span>
                         </button>
@@ -447,6 +456,12 @@ export function OrderCard({ order, isShopUser, isBranchUser, onUpdated }: OrderC
         open={receiveOpen}
         onClose={() => setReceiveOpen(false)}
         onReceived={() => { onUpdated(); setReceiveOpen(false); }}
+      />
+      <GenerateDocumentModal
+        order={order}
+        branchId={order.branch_id || ''}
+        open={docModalOpen}
+        onClose={() => setDocModalOpen(false)}
       />
     </>
   );

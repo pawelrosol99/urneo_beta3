@@ -1,7 +1,7 @@
-'use server';
+﻿'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { generateShopNumber } from '@/lib/numbers';
 import type { ShopRole } from '@/types';
 import { revalidatePath } from 'next/cache';
@@ -128,7 +128,7 @@ export async function updateShopBillingCycleDayAction(shopId: string, day: numbe
     }
   }
 
-  if (day < 1 || day > 31) throw new Error('Nieprawidłowy dzień');
+  if (day < 1 || day > 31) throw new Error('NieprawidĹ‚owy dzieĹ„');
 
   const { error } = await supabase
     .from('shops')

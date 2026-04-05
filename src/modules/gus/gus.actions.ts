@@ -1,4 +1,4 @@
-'use server';
+﻿'use server';
 
 function parseAddress(addr: string): { street: string; city: string } {
   if (!addr) return { street: '', city: '' };
@@ -17,7 +17,7 @@ function parseAddress(addr: string): { street: string; city: string } {
 export async function getGusDataAction(nipInput: string) {
   const nip = nipInput?.replace(/[\s-]/g, '');
   if (!nip || nip.length !== 10) {
-    throw new Error('Podaj prawidłowy NIP (10 cyfr)');
+    throw new Error('Podaj prawidĹ‚owy NIP (10 cyfr)');
   }
 
   try {
@@ -50,6 +50,6 @@ export async function getGusDataAction(nipInput: string) {
     if (err instanceof Error && (err.message.includes('GUS') || err.message.includes('NIP'))) {
         throw err;
     }
-    throw new Error('Błąd połączenia z rejestrem GUS');
+    throw new Error('BĹ‚Ä…d poĹ‚Ä…czenia z rejestrem GUS');
   }
 }

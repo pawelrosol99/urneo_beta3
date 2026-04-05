@@ -24,8 +24,9 @@ import { getPayrollSummaryAction } from '@/modules/payroll/payroll.actions';
 import { uploadAvatarAction } from '@/modules/upload/upload.actions';
 import { getMyNotificationsAction } from '@/modules/notifications/notifications.actions';
 import { MyPayrollView } from '@/components/payroll/MyPayrollView';
+import { NotificationsTab } from './NotificationsTab';
 
-type ProfileTab = 'panel' | 'personal' | 'payroll' | 'notifications';
+type ProfileTab = 'panel' | 'personal' | 'notifications';
 
 type ProfileForm = {
   first_name: string;
@@ -34,6 +35,7 @@ type ProfileForm = {
   city: string;
   phone: string;
   has_driving_license: boolean;
+  notification_preferences: { orders: boolean; system: boolean };
 };
 
 function ProfilePageContent() {
@@ -55,6 +57,7 @@ function ProfilePageContent() {
     city: user?.city || '',
     phone: user?.phone || '',
     has_driving_license: user?.has_driving_license || false,
+    notification_preferences: user?.notification_preferences || { orders: true, system: true },
   });
 
   if (!user) return null;
@@ -98,13 +101,13 @@ function ProfilePageContent() {
       city: user!.city || '',
       phone: user!.phone || '',
       has_driving_license: user!.has_driving_license,
+      notification_preferences: (user as any).notification_preferences || { orders: true, system: true },
     });
     setEditing(true);
   }
 
   const tabs = [
     { id: 'panel' as const, label: 'Panel pracownika', icon: <LayoutDashboard className="w-3.5 h-3.5" /> },
-    { id: 'payroll' as const, label: 'Twoje finanse', icon: <Banknote className="w-3.5 h-3.5" /> },
     { id: 'notifications' as const, label: 'Powiadomienia', icon: <Bell className="w-3.5 h-3.5" /> },
     { id: 'personal' as const, label: 'Dane osobowe', icon: <FileText className="w-3.5 h-3.5" /> },
   ];
@@ -152,10 +155,6 @@ function ProfilePageContent() {
 
       {tab === 'panel' && (
         <EmployeePanelTab user={user} />
-      )}
-
-      {tab === 'payroll' && (
-        <MyPayrollView />
       )}
 
       {tab === 'notifications' && (
@@ -484,8 +483,8 @@ function EmployeePanelTab({ user }: { user: { id: string; companyRoles: Array<{
                   <p className="text-xl font-black text-foreground mt-1">{monthSummary?.totalHours ?? 0}h</p>
                   <p className="text-[10px] text-muted-foreground mt-0.5">w tym miesiącu</p>
                 </Card>
-                <Card className="p-4 bg-emerald-500/5 border-emerald-500/20">
-                  <p className="text-[10px] text-emerald-600 uppercase tracking-wider font-bold">Kwota (brutto)</p>
+                <Card className="p-4 bg-primary/ border-primary">
+                  <p className="text-[10px] text-primary uppercase tracking-wider font-bold">Kwota (brutto)</p>
                   <p className="text-xl font-black text-foreground mt-1">{(monthSummary?.basePay ?? 0).toFixed(2)} zł</p>
                   <p className="text-[10px] text-muted-foreground mt-0.5">bez dodatków</p>
                 </Card>
@@ -540,7 +539,7 @@ function EmployeePanelTab({ user }: { user: { id: string; companyRoles: Array<{
                                 <span className="text-foreground bg-background px-2 py-0.5 rounded shadow-sm border border-border/50">
                                   {durHours}h ({dur})
                                 </span>
-                                <span className="text-emerald-600 font-bold bg-emerald-500/10 px-2 py-0.5 rounded shadow-sm border border-emerald-500/20">
+                                <span className="text-primary font-bold bg-primary/ px-2 py-0.5 rounded shadow-sm border border-primary">
                                   {earned !== '—' ? `+${earned}` : '—'}
                                 </span>
                               </div>
@@ -558,7 +557,7 @@ function EmployeePanelTab({ user }: { user: { id: string; companyRoles: Array<{
                 <div className="flex flex-col gap-4 border-t md:border-t-0 md:border-l border-border pt-4 md:pt-0 md:pl-8">
                   <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Dodatki płacowe</p>
                   <div className="flex flex-wrap gap-2">
-                    {paySupplements.length === 0 && <span className="text-sm text-muted-foreground">Brak dostępnych dodatków w oddziale</span>}
+                    {paySupplements.length === 0 && <span className="text-sm text-muted-foreground">Brak dostępnych dodatków</span>}
                     {paySupplements.map(supp => (
                       <Button 
                         key={supp.id} 
@@ -634,6 +633,10 @@ function EmployeePanelTab({ user }: { user: { id: string; companyRoles: Array<{
           )}
         </>
       )}
+      
+          <div className="mt-8">
+            <MyPayrollView />
+          </div>
         </>
       )}
 
@@ -659,7 +662,7 @@ function PersonalDataTab({
   error,
   refresh,
 }: {
-  user: { first_name: string; last_name: string; email: string; user_number: string; birth_date?: string | null; city?: string | null; phone?: string | null; has_driving_license: boolean };
+  user: { first_name: string; last_name: string; email: string; user_number: string; birth_date?: string | null; city?: string | null; phone?: string | null; has_driving_license: boolean; notification_preferences?: any };
   form: ProfileForm;
   setForm: React.Dispatch<React.SetStateAction<ProfileForm>>;
   editing: boolean;
@@ -763,6 +766,19 @@ function PersonalDataTab({
                     <input type="checkbox" checked={form.has_driving_license as boolean} onChange={(e) => setForm((f) => ({ ...f, has_driving_license: e.target.checked }))} className="w-4 h-4 rounded accent-primary" />
                     <span className="text-sm font-semibold text-foreground">Posiadam prawo jazdy</span>
                   </label>
+                  <div className="pt-2 border-t border-border/50">
+                    <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">Preferencje Powiadomień</h4>
+                    <div className="flex flex-col gap-2">
+                      <label className="flex items-center gap-3 cursor-pointer group">
+                        <input type="checkbox" checked={form.notification_preferences.orders} onChange={(e) => setForm((f) => ({ ...f, notification_preferences: { ...f.notification_preferences, orders: e.target.checked } }))} className="w-4 h-4 rounded accent-primary" />
+                        <span className="text-sm text-foreground">Zamówienia (nowe, w trakcie, wysłane)</span>
+                      </label>
+                      <label className="flex items-center gap-3 cursor-pointer group">
+                        <input type="checkbox" checked={form.notification_preferences.system} onChange={(e) => setForm((f) => ({ ...f, notification_preferences: { ...f.notification_preferences, system: e.target.checked } }))} className="w-4 h-4 rounded accent-primary" />
+                        <span className="text-sm text-foreground">Komunikaty systemowe</span>
+                      </label>
+                    </div>
+                  </div>
                   <div className="flex gap-3 pt-4">
                     <Button onClick={handleSave} loading={saving} className="shadow-lg shadow-primary/20">Zapisz zmiany</Button>
                     <Button variant="ghost" onClick={onCancelEdit}>Anuluj</Button>
@@ -789,6 +805,17 @@ function PersonalDataTab({
                     <Badge variant={user.has_driving_license ? 'success' : 'secondary'} className="rounded-lg">
                       {user.has_driving_license ? 'Posiadam' : 'Brak'}
                     </Badge>
+                  </div>
+                  <div className="col-span-1 sm:col-span-2 pt-2 border-t border-border/50 mt-2">
+                    <p className="text-[10px] font-black text-muted-foreground mb-3 uppercase tracking-widest">Powiadomienia aktywne</p>
+                    <div className="flex gap-2 flex-wrap">
+                      <Badge variant={user.notification_preferences?.orders !== false ? 'primary' : 'secondary'}>
+                        {user.notification_preferences?.orders !== false ? '✅ Zamówienia' : '❌ Zamówienia'}
+                      </Badge>
+                      <Badge variant={user.notification_preferences?.system !== false ? 'primary' : 'secondary'}>
+                        {user.notification_preferences?.system !== false ? '✅ Systemowe' : '❌ Systemowe'}
+                      </Badge>
+                    </div>
                   </div>
                 </div>
               )}
@@ -926,88 +953,3 @@ function PersonalDataTab({
   );
 }
 
-function NotificationsTab() {
-  const [notifications, setNotifications] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    getMyNotificationsAction().then(setNotifications).finally(() => setLoading(false));
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="flex flex-col gap-3">
-        {[1, 2, 3].map(i => (
-          <Card key={i} className="p-4 animate-pulse">
-            <div className="h-4 w-1/3 bg-muted rounded mb-2" />
-            <div className="h-4 w-2/3 bg-muted rounded" />
-          </Card>
-        ))}
-      </div>
-    );
-  }
-
-  // Grouping logic
-  const grouped: Record<string, Record<string, Record<string, any[]>>> = {};
-
-  notifications.forEach(n => {
-    const d = new Date(n.created_at);
-    const year = d.getFullYear().toString();
-    const month = d.toLocaleString('pl-PL', { month: 'long' });
-    const day = d.getDate().toString().padStart(2, '0') + '.' + (d.getMonth() + 1).toString().padStart(2, '0') + '.' + year;
-
-    if (!grouped[year]) grouped[year] = {};
-    if (!grouped[year][month]) grouped[year][month] = {};
-    if (!grouped[year][month][day]) grouped[year][month][day] = [];
-    grouped[year][month][day].push(n);
-  });
-
-  const years = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
-
-  return (
-    <div className="flex flex-col gap-8">
-      {notifications.length === 0 ? (
-        <Card className="p-12 text-center text-muted-foreground">
-          <Bell className="w-10 h-10 mx-auto mb-2 opacity-30" />
-          <p>Brak powiadomień w historii.</p>
-        </Card>
-      ) : (
-        years.map(year => (
-          <div key={year} className="flex flex-col gap-6">
-            <div className="flex items-center gap-4">
-              <h2 className="text-2xl font-black text-foreground/20">{year}</h2>
-              <div className="h-px flex-1 bg-border" />
-            </div>
-            
-            {Object.keys(grouped[year]).map(month => (
-              <div key={month} className="flex flex-col gap-4 pl-4 border-l-2 border-border/50">
-                <h3 className="text-sm font-bold text-primary uppercase tracking-widest leading-none">{month}</h3>
-                
-                {Object.keys(grouped[year][month]).map(day => (
-                  <div key={day} className="flex flex-col gap-3">
-                    <p className="text-[10px] font-black text-muted-foreground bg-muted/50 w-fit px-2 py-0.5 rounded-md uppercase">{day}</p>
-                    <div className="flex flex-col gap-2">
-                      {grouped[year][month][day].map(n => (
-                        <div key={n.id} className="p-4 rounded-2xl bg-card border border-border shadow-sm flex gap-4 hover:shadow-md transition-shadow">
-                          <div className={['w-10 h-10 rounded-xl flex items-center justify-center shrink-0', n.read_at ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary'].join(' ')}>
-                            <Bell className="w-5 h-5" />
-                          </div>
-                          <div className="flex-1">
-                            <p className={['text-sm font-bold', n.read_at ? 'text-muted-foreground' : 'text-foreground'].join(' ')}>{n.title}</p>
-                            <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{n.body}</p>
-                            <p className="text-[10px] text-muted-foreground mt-2 font-medium">{formatDateTimePL(n.created_at)}</p>
-                          </div>
-                          {!n.read_at && <div className="w-2 h-2 rounded-full bg-primary mt-2" />}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        ))
-      )}
-    </div>
-  );
-}

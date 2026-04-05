@@ -112,7 +112,7 @@ export function ConfirmOrderModal({ order, onClose, onConfirmed }: ConfirmOrderM
                     </p>
                   </div>
                   {sufficient
-                    ? <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                    ? <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
                     : <AlertTriangle className="w-4 h-4 text-destructive shrink-0" />
                   }
                 </div>

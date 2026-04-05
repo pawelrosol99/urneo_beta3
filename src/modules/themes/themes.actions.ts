@@ -1,7 +1,7 @@
-'use server';
+﻿'use server';
 
 import { requireSuperAdmin } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 
 export async function getThemesAction() {
   try {
@@ -25,7 +25,7 @@ export async function createThemeAction(name: string, css_code: string) {
   await requireSuperAdmin();
 
   if (!name?.trim() || !css_code?.trim()) {
-    throw new Error('Nazwa i kod CSS są wymagane');
+    throw new Error('Nazwa i kod CSS sÄ… wymagane');
   }
 
   const { data, error } = await supabase
@@ -69,7 +69,7 @@ export async function updateThemeContentAction(id: string, name: string, css_cod
   await requireSuperAdmin();
 
   if (!name?.trim() || !css_code?.trim()) {
-    throw new Error('Nazwa i kod CSS są wymagane');
+    throw new Error('Nazwa i kod CSS sÄ… wymagane');
   }
 
   const { data, error } = await supabase

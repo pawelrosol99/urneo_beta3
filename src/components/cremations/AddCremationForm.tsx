@@ -47,6 +47,7 @@ export function AddCremationForm({ branchId, onSuccess, onCancel }: AddCremation
 
   useEffect(() => {
     loadConfig();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId]);
 
   const loadConfig = async () => {
@@ -303,7 +304,7 @@ export function AddCremationForm({ branchId, onSuccess, onCancel }: AddCremation
 
                       {partnerQuery.length >= 3 && partnerResults.length === 0 && !isSearchingPartners && (
                         <div className="mt-4 text-center p-6 border-2 border-dashed border-border rounded-xl">
-                          <p className="text-xs text-muted-foreground font-bold">Brak wyników dla "{partnerQuery}"</p>
+                          <p className="text-xs text-muted-foreground font-bold">Brak wyników dla &quot;{partnerQuery}&quot;</p>
                         </div>
                       )}
                     </div>

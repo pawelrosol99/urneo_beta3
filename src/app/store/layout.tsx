@@ -1,4 +1,9 @@
 import { AppShell } from '@/components/layout/AppShell';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Urneo Store – Wybierz subskrypcję',
+};
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (

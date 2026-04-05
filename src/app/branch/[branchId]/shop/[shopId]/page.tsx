@@ -55,8 +55,8 @@ export default function BranchShopWarehousePage({ params }: { params: Promise<{ 
           </Button>
         </Link>
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-green-50 dark:bg-green-950 flex items-center justify-center">
-            <Store className="w-4 h-4 text-green-600 dark:text-green-400" />
+          <div className="w-9 h-9 rounded-xl bg-primary/5 dark:bg-primary/5 flex items-center justify-center">
+            <Store className="w-4 h-4 text-primary dark:text-primary" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-foreground">{shop.name}</h1>

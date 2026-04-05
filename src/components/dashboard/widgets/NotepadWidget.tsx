@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { StickyNote, Plus, Trash2, AlertCircle, Loader2 } from 'lucide-react';
 import { getBranchNotesAction, addBranchNoteAction, deleteBranchNoteAction } from '@/modules/widgets/widgets.actions';
+import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { toast } from 'sonner';
 
@@ -19,6 +20,23 @@ export function NotepadWidget({ branchId }: Props) {
 
   useEffect(() => {
     loadNotes();
+    
+    // Supabase Realtime Subscription
+    const channel = supabase
+      .channel(`public:branch_notes:${branchId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'branch_notes', filter: `branch_id=eq.${branchId}` },
+        () => {
+          loadNotes(); // Refetch notes on any change
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId]);
 
   async function loadNotes() {

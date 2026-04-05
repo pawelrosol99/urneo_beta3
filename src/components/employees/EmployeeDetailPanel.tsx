@@ -3,14 +3,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import {
-  User, Calendar, CalendarDays, FileText, Banknote, X, Loader2, Car, MapPin, Phone, Mail, CalendarClock,
+  User, Calendar, CalendarDays, FileText, Banknote, X, Loader2, Car, MapPin, Phone, Mail, CalendarClock, Lock, Shield
 } from 'lucide-react';
 import { formatDateTimePL, formatDatePL } from '@/lib/format';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { updateBranchUserRoleAction } from '@/modules/branches/branches.actions';
 import type { BranchEmployeeRow, ModalTab } from './types';
-import type { CompanyRole } from '@/types';
+import type { CompanyRole, UserPermissions, AccessLevel } from '@/types';
 import { getLeaveRequestsAction, decideLeaveRequestAction } from '@/modules/leave-requests/leave-requests.actions';
 import {
   listShiftSchemesForBranchAction,
@@ -19,6 +19,8 @@ import {
   getShiftDaysInRangeForUserAction,
 } from '@/modules/shift-schemes/shift-schemes.actions';
 import type { ShiftDayResult } from '@/modules/shift-schemes/shift-schemes.actions';
+import { getMyWorkSessionsForPeriodAction } from '@/modules/payroll/payroll.actions';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface LeaveRequestRow {
   id: string;
@@ -58,8 +60,10 @@ export function EmployeeDetailPanel({
   const [loadingLeave, setLoadingLeave] = useState(false);
   const [savingRole, setSavingRole] = useState(false);
   const [savingContract, setSavingContract] = useState(false);
+  const [savingAccess, setSavingAccess] = useState(false);
 
   const [role, setRole] = useState(employee.role);
+  const [accessPermissions, setAccessPermissions] = useState<UserPermissions>(employee.permissions || {});
   const [contract, setContract] = useState({
     contract_start: employee.contract_start ?? '',
     contract_end: employee.contract_end ?? '',
@@ -77,6 +81,13 @@ export function EmployeeDetailPanel({
   const [scheduleDays, setScheduleDays] = useState<Array<{ date: string; shift: ShiftDayResult }>>([]);
   const [loadingSchedule, setLoadingSchedule] = useState(false);
 
+  // Billing / Payroll tab state
+  const [billingYear, setBillingYear] = useState(() => new Date().getFullYear());
+  const [billingMonth, setBillingMonth] = useState(() => new Date().getMonth() + 1);
+  const [billingData, setBillingData] = useState<Awaited<ReturnType<typeof getMyWorkSessionsForPeriodAction>> | null>(null);
+  const [loadingBilling, setLoadingBilling] = useState(false);
+  const [billingSessionTab, setBillingSessionTab] = useState<'sessions' | 'advances'>('sessions');
+
   const tabs: { id: ModalTab; label: string; icon: React.ReactNode }[] = [
     { id: 'summary', label: 'Podsumowanie', icon: <User className="w-3.5 h-3.5" /> },
     { id: 'personal', label: 'Dane personalne', icon: <FileText className="w-3.5 h-3.5" /> },
@@ -84,6 +95,8 @@ export function EmployeeDetailPanel({
     { id: 'contract', label: 'Umowa i Stawka', icon: <Banknote className="w-3.5 h-3.5" /> },
     { id: 'schedule', label: 'Grafik (schemat)', icon: <CalendarDays className="w-3.5 h-3.5" /> },
     ...(isAdmin ? [{ id: 'shift_scheme' as ModalTab, label: 'Przypisanie schematu', icon: <CalendarClock className="w-3.5 h-3.5" /> }] : []),
+    ...(isAdmin ? [{ id: 'billing' as ModalTab, label: 'Rozliczenie', icon: <Banknote className="w-3.5 h-3.5" /> }] : []),
+    ...(isAdmin ? [{ id: 'access' as ModalTab, label: 'Dostęp', icon: <Lock className="w-3.5 h-3.5" /> }] : []),
   ];
 
   const loadLeaveRequests = useCallback(async () => {
@@ -156,6 +169,19 @@ export function EmployeeDetailPanel({
     };
   }, [activeTab, branchId, employee.user_id]);
 
+  // Load billing data when admin opens the billing tab
+  useEffect(() => {
+    if (activeTab !== 'billing' || !isAdmin) return;
+    let cancelled = false;
+    setLoadingBilling(true);
+    getMyWorkSessionsForPeriodAction({ branchId, year: billingYear, month: billingMonth })
+      .then((result) => { if (!cancelled) setBillingData(result); })
+      .catch(() => { if (!cancelled) setBillingData(null); })
+      .finally(() => { if (!cancelled) setLoadingBilling(false); });
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, branchId, billingYear, billingMonth, isAdmin]);
+
   async function handleSaveRole() {
     if (!employee.id) return;
     setSavingRole(true);
@@ -187,6 +213,22 @@ export function EmployeeDetailPanel({
       toast.error(err instanceof Error ? err.message : 'Błąd');
     } finally {
       setSavingContract(false);
+    }
+  }
+
+  async function handleSaveAccess() {
+    if (!employee.id) return;
+    setSavingAccess(true);
+    try {
+      await updateBranchUserRoleAction(employee.branch_id, employee.id, {
+        permissions: accessPermissions,
+      });
+      toast.success('Prawa dostępu zostały zaktualizowane');
+      onSaved();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Błąd zapisu dostępu');
+    } finally {
+      setSavingAccess(false);
     }
   }
 
@@ -266,7 +308,7 @@ export function EmployeeDetailPanel({
               <div>
                 <span className="text-muted-foreground">Prawo jazdy</span>
                 <p className="font-medium text-foreground mt-0.5 flex items-center gap-1.5">
-                  {employee.has_driving_license ? <><Car className="w-4 h-4 text-green-600" /> Tak</> : 'Nie'}
+                  {employee.has_driving_license ? <><Car className="w-4 h-4 text-primary" /> Tak</> : 'Nie'}
                 </p>
               </div>
               <div>
@@ -351,7 +393,7 @@ export function EmployeeDetailPanel({
               <div>
                 <span className="text-muted-foreground block mb-0.5">Prawo jazdy</span>
                 <p className="font-medium text-foreground flex items-center gap-1.5">
-                  {employee.has_driving_license ? <><Car className="w-4 h-4 text-green-600" /> Tak</> : 'Nie'}
+                  {employee.has_driving_license ? <><Car className="w-4 h-4 text-primary" /> Tak</> : 'Nie'}
                 </p>
               </div>
             </div>
@@ -371,7 +413,7 @@ export function EmployeeDetailPanel({
                       <p className="text-xs text-muted-foreground">{formatDatePL(r.date_from)} – {formatDatePL(r.date_to)}</p>
                       {isAdmin && (
                         <div className="flex gap-1 mt-2">
-                          <button type="button" onClick={() => handleDecideLeave(r.id, 'ACCEPTED')} className="px-2 py-1 rounded-lg bg-green-500/10 text-green-600 text-xs font-medium">Akceptuj</button>
+                          <button type="button" onClick={() => handleDecideLeave(r.id, 'ACCEPTED')} className="px-2 py-1 rounded-lg bg-primary/ text-primary text-xs font-medium">Akceptuj</button>
                           <button type="button" onClick={() => handleDecideLeave(r.id, 'REJECTED')} className="px-2 py-1 rounded-lg bg-destructive/10 text-destructive text-xs font-medium">Odrzuć</button>
                         </div>
                       )}
@@ -504,11 +546,7 @@ export function EmployeeDetailPanel({
               <>
                 <div>
                   <label className="block text-xs font-medium text-foreground mb-1">Schemat</label>
-                  <select
-                    className={inp}
-                    value={assignSchemeId}
-                    onChange={(e) => setAssignSchemeId(e.target.value)}
-                  >
+                  <select className={inp} value={assignSchemeId} onChange={(e) => setAssignSchemeId(e.target.value)}>
                     <option value="">— Brak —</option>
                     {schemes.map((s) => (
                       <option key={s.id} value={s.id}>{s.name}</option>
@@ -527,7 +565,199 @@ export function EmployeeDetailPanel({
             )}
           </div>
         )}
+
+        {activeTab === 'billing' && isAdmin && (
+          <div className="flex flex-col gap-4">
+            {/* Period selector */}
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-muted-foreground font-medium">
+                Rozliczenie: <span className="text-foreground font-semibold">{employee.first_name} {employee.last_name}</span>
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => { if (billingMonth === 1) { setBillingMonth(12); setBillingYear(y => y - 1); } else setBillingMonth(m => m - 1); }}
+                  className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="text-sm font-medium w-28 text-center">
+                  {['Sty','Lut','Mar','Kwi','Maj','Cze','Lip','Sie','Wrz','Paź','Lis','Gru'][billingMonth - 1]} {billingYear}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => { if (billingMonth === 12) { setBillingMonth(1); setBillingYear(y => y + 1); } else setBillingMonth(m => m + 1); }}
+                  className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {loadingBilling ? (
+              <div className="flex justify-center py-10"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+            ) : !billingData ? (
+              <p className="text-sm text-muted-foreground text-center py-8">Brak danych za wybrany okres.</p>
+            ) : (
+              <>
+                {/* KPI row */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-muted/40 border border-border/50 rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Przepracowano</p>
+                    <p className="text-xl font-black text-foreground tabular-nums">{billingData.summary.totalHours}<span className="text-xs font-medium text-muted-foreground ml-1">godz</span></p>
+                    <p className="text-[11px] text-muted-foreground">{billingData.summary.sessionCount} sesji</p>
+                  </div>
+                  <div className="bg-muted/40 border border-border/50 rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Kwota bazowa</p>
+                    <p className="text-xl font-black text-foreground tabular-nums">{billingData.summary.basePay.toFixed(2)}<span className="text-xs font-medium text-muted-foreground ml-1">zł</span></p>
+                    <p className="text-[11px] text-muted-foreground">Stawka: {billingData.hourlyRate} zł/h</p>
+                  </div>
+                  <div className="bg-primary/ border border-primary rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Dodatki</p>
+                    <p className="text-xl font-black text-primary tabular-nums">+{billingData.summary.totalSupplements.toFixed(2)}<span className="text-xs font-medium text-muted-foreground ml-1">zł</span></p>
+                  </div>
+                  <div className="bg-destructive/ border border-destructive rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Zaliczki</p>
+                    <p className="text-xl font-black text-destructive tabular-nums">-{billingData.summary.totalAdvances.toFixed(2)}<span className="text-xs font-medium text-muted-foreground ml-1">zł</span></p>
+                  </div>
+                </div>
+                {/* Net payout */}
+                <div className="bg-primary/5 border border-primary/20 rounded-xl px-4 py-3 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Do wypłaty</span>
+                  <span className="text-2xl font-black text-foreground tabular-nums">{billingData.summary.netPayout.toFixed(2)} zł</span>
+                </div>
+                {/* Tabs: sessions / advances */}
+                <div className="flex gap-2">
+                  {(['sessions', 'advances'] as const).map(t => (
+                    <button key={t} type="button" onClick={() => setBillingSessionTab(t)} className={['px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors', billingSessionTab === t ? 'border-primary bg-primary/5 text-primary' : 'border-border text-muted-foreground hover:text-foreground'].join(' ')}>
+                      {t === 'sessions' ? `Sesje (${billingData.sessions.filter((s: any) => !s.isActive).length})` : `Zaliczki (${billingData.advances.length})`}
+                    </button>
+                  ))}
+                </div>
+                {/* List */}
+                <div className="rounded-xl border border-border overflow-hidden max-h-[300px] overflow-y-auto divide-y divide-border/60">
+                  {billingSessionTab === 'sessions' && billingData.sessions.filter((s: any) => !s.isActive).length === 0 && (
+                    <p className="text-sm text-muted-foreground text-center py-8">Brak sesji w tym okresie.</p>
+                  )}
+                  {billingSessionTab === 'sessions' && billingData.sessions.filter((s: any) => !s.isActive).map((sess: any) => {
+                    const d = new Date(sess.started_at);
+                    const dayStr = d.toLocaleDateString('pl-PL', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'Europe/Warsaw' });
+                    const timeStr = d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' });
+                    const endStr = sess.ended_at ? new Date(sess.ended_at).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }) : '—';
+                    const hours = Math.floor(sess.durationMinutes / 60);
+                    const mins = sess.durationMinutes % 60;
+                    return (
+                      <div key={sess.id} className="px-3 py-2.5 flex items-center gap-3 text-sm hover:bg-muted/20">
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-foreground">{dayStr}</p>
+                          <p className="text-xs text-muted-foreground tabular-nums">{timeStr} – {endStr} · {hours > 0 ? `${hours}h ` : ''}{mins > 0 ? `${mins}min` : ''}{sess.isPremium ? <span className="text-amber-500 ml-1">×{sess.multiplier.toFixed(2)}</span> : null}</p>
+                        </div>
+                        <p className="font-bold text-foreground tabular-nums shrink-0">{sess.earnedGross.toFixed(2)} zł</p>
+                      </div>
+                    );
+                  })}
+                  {billingSessionTab === 'advances' && (billingData.advances as any[]).length === 0 && (
+                    <p className="text-sm text-muted-foreground text-center py-8">Brak zaliczek w tym okresie.</p>
+                  )}
+                  {billingSessionTab === 'advances' && (billingData.advances as any[]).map((adv) => (
+                    <div key={adv.id} className="px-3 py-2.5 flex items-center gap-3 text-sm hover:bg-muted/20">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-foreground">{adv.notes || 'Zaliczka'}</p>
+                        <p className="text-xs text-muted-foreground">{new Date(adv.given_at).toLocaleDateString('pl-PL')}</p>
+                      </div>
+                      <p className="font-bold text-destructive tabular-nums shrink-0">-{Number(adv.amount).toFixed(2)} zł</p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'access' && isAdmin && (
+          <div className="flex flex-col gap-6 text-sm">
+            <div className="bg-muted/30 border border-border rounded-xl p-4 flex gap-4 items-start">
+              <div className="p-2 bg-primary/10 text-primary rounded-lg">
+                <Shield className="w-5 h-5" />
+              </div>
+              <div className="flex-1 text-sm text-foreground/80 space-y-1">
+                <p className="font-semibold text-foreground">Reguły Dostępu Modułowego</p>
+                <p>Niedostępne - zakładka znika. Podgląd - widzi tylko w trybie Read-Only. Edycja - może wprowadzać/zmieniać wpisy ale nie usuwać (system to zablokuje z czasem). Pełny - wszystko pozwala.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+              <div className="space-y-3">
+                <h4 className="font-semibold border-b border-border pb-1">Moduły Główne</h4>
+                {[
+                  { key: 'partners', label: 'Firmy współpracujące' },
+                  { key: 'documents', label: 'Dokumenty' },
+                  { key: 'warehouse', label: 'Magazyn' },
+                  { key: 'shops', label: 'Sklepy' },
+                  { key: 'orders', label: 'Zamówienia' },
+                  { key: 'employees', label: 'Pracownicy' },
+                  { key: 'funerals', label: 'Pogrzeby' },
+                  { key: 'cremations', label: 'Kremacje' },
+                  { key: 'payroll', label: 'Księgowość (Płace)' },
+                ].map((item) => (
+                  <div key={item.key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-foreground/80 font-medium">{item.label}</span>
+                    <select
+                      className={'rounded-lg border border-border bg-input px-2 py-1 text-xs w-full sm:w-32'}
+                      value={accessPermissions[item.key as keyof UserPermissions] || 'NO_ACCESS'}
+                      onChange={(e) => setAccessPermissions((prev) => ({ ...prev, [item.key]: e.target.value as AccessLevel }))}
+                    >
+                      <option value="NO_ACCESS">Brak dostępu</option>
+                      <option value="VIEWER">Podgląd</option>
+                      <option value="EDITOR">Edycja (bez usuwania)</option>
+                      <option value="FULL">Pełny dostęp</option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-3">
+                <h4 className="font-semibold border-b border-border pb-1">Ustawienia oddziału</h4>
+                {[
+                  { key: 'settings_branch', label: 'Dane oddziału' },
+                  { key: 'settings_warehouse', label: 'Magazyn i kategorie' },
+                  { key: 'settings_supplements', label: 'Dodatki płacowe' },
+                  { key: 'settings_fleet', label: 'Flota' },
+                  { key: 'settings_checklist', label: 'Check lista' },
+                  { key: 'settings_shifts', label: 'Schematy zmian' },
+                  { key: 'settings_other', label: 'Inne' },
+                ].map((item) => (
+                  <div key={item.key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-foreground/80 font-medium">{item.label}</span>
+                    <select
+                      className={'rounded-lg border border-border bg-input px-2 py-1 text-xs w-full sm:w-32'}
+                      value={accessPermissions[item.key as keyof UserPermissions] || 'NO_ACCESS'}
+                      onChange={(e) => setAccessPermissions((prev) => ({ ...prev, [item.key]: e.target.value as AccessLevel }))}
+                    >
+                      <option value="NO_ACCESS">Brak dostępu</option>
+                      <option value="VIEWER">Podgląd</option>
+                      <option value="EDITOR">Edycja (bez usuwania)</option>
+                      <option value="FULL">Pełny dostęp</option>
+                    </select>
+                  </div>
+                ))}
+              </div>
+            </div>
+            
+            <button
+              type="button"
+              onClick={handleSaveAccess}
+              disabled={savingAccess}
+              className="mt-2 self-end px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
+            >
+              {savingAccess ? <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> : null}
+              Zapisz dostęp
+            </button>
+          </div>
+        )}
+
       </div>
     </div>
   );
 }
+

@@ -104,7 +104,7 @@ export default function SuperAdminWidgetsPage() {
                     onClick={() => handleToggle(widget.id, widget.is_enabled)}
                     title={widget.is_enabled ? 'Wyłącz' : 'Włącz'}
                   >
-                    {widget.is_enabled ? <PowerOff className="w-4 h-4 text-orange-500" /> : <Power className="w-4 h-4 text-emerald-500" />}
+                    {widget.is_enabled ? <PowerOff className="w-4 h-4 text-orange-500" /> : <Power className="w-4 h-4 text-primary" />}
                   </Button>
                   <Button
                     variant="ghost"
@@ -123,7 +123,7 @@ export default function SuperAdminWidgetsPage() {
                 <p className="text-xs text-muted-foreground mt-1">Klucz: <code className="bg-muted px-1 rounded">{widget.key}</code></p>
                 <div className="flex gap-3 mt-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">
                   <span>Domyślnie: {widget.default_w}x{widget.default_h}</span>
-                  <span className={`px-2 py-0.5 rounded-full ${widget.is_enabled ? 'bg-emerald-500/10 text-emerald-600' : 'bg-orange-500/10 text-orange-600'}`}>
+                  <span className={`px-2 py-0.5 rounded-full ${widget.is_enabled ? 'bg-primary/ text-primary' : 'bg-orange-500/10 text-orange-600'}`}>
                     {widget.is_enabled ? 'Aktywny' : 'Wyłączony'}
                   </span>
                 </div>

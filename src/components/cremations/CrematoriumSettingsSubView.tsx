@@ -58,6 +58,7 @@ export function CrematoriumSettingsSubView({ branchId }: CrematoriumSettingsSubV
 
   useEffect(() => {
     loadConfig();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchId]);
 
   const loadConfig = async () => {
@@ -286,7 +287,7 @@ export function CrematoriumSettingsSubView({ branchId }: CrematoriumSettingsSubV
           <div className="text-center py-20 bg-muted/20 border-2 border-dashed border-border rounded-3xl">
             <LayoutGrid className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
             <p className="text-muted-foreground font-medium">Brak zdefiniowanych grup opcji</p>
-            <p className="text-xs text-muted-foreground/60 mt-1">Użyj pola powyżej, aby stworzyć pierwszą grupę (np. "Urny")</p>
+            <p className="text-xs text-muted-foreground/60 mt-1">Użyj pola powyżej, aby stworzyć pierwszą grupę (np. &quot;Urny&quot;)</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-6">
@@ -397,7 +398,7 @@ export function CrematoriumSettingsSubView({ branchId }: CrematoriumSettingsSubV
         <div className="space-y-1">
           <p className="text-sm font-bold text-indigo-900">Porada dotycząca konfiguracji</p>
           <p className="text-xs text-indigo-700 leading-relaxed opacity-80">
-            Podział usług na grupy (np. "Urny", "Usługi dodatkowe", "Kwiaty") ułatwia pracownikom szybki wybór podczas planowania. 
+            Podział usług na grupy (np. &quot;Urny&quot;, &quot;Usługi dodatkowe&quot;, &quot;Kwiaty&quot;) ułatwia pracownikom szybki wybór podczas planowania. 
             Oznaczenie opcji jako <strong>domyślnej</strong> sprawi, że będzie ona automatycznie zaznaczona przy tworzeniu nowej kremacji, 
             co oszczędza czas przy najpopularniejszych wyborach.
           </p>

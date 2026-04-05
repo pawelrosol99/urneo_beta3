@@ -58,7 +58,7 @@ export function BranchDashboardView({ branchId }: Props) {
         getWidgetsAction(),
         getDashboardWidgetsAction({ branchId })
       ]);
-      setAvailableWidgets(all.filter(w => w.is_enabled));
+      setAvailableWidgets(all.filter((w: any) => w.is_enabled));
       setDashboardWidgets(userLayout);
     } catch (err: any) {
       toast.error('Błąd ładowania dashboardu');
@@ -224,7 +224,7 @@ export function BranchDashboardView({ branchId }: Props) {
                   <span className="text-[10px] font-bold uppercase tracking-tight text-center leading-tight">{w.label}</span>
                   {isOnDashboard && (
                     <div className="absolute top-1.5 right-1.5">
-                      <Check className="w-3 h-3 text-emerald-500" />
+                      <Check className="w-3 h-3 text-primary" />
                     </div>
                   )}
                 </button>

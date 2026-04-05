@@ -186,7 +186,7 @@ export default function SuperAdminNoticesPage() {
                     autoFocus
                     className="h-8 py-1"
                   />
-                  <button onClick={() => handleUpdateCategory(category.id)} className="p-1.5 text-green-600 hover:bg-green-500/10 rounded">
+                  <button onClick={() => handleUpdateCategory(category.id)} className="p-1.5 text-primary hover:bg-primary/ rounded">
                     <Check className="w-4 h-4" />
                   </button>
                   <button onClick={() => setEditingCategory(null)} className="p-1.5 text-muted-foreground hover:bg-muted rounded">
@@ -234,7 +234,7 @@ export default function SuperAdminNoticesPage() {
                         autoFocus
                         className="h-7 py-0.5 text-sm"
                       />
-                      <button onClick={() => handleUpdateSubcategory(sub.id)} className="p-1 text-green-600 hover:bg-green-500/10 rounded">
+                      <button onClick={() => handleUpdateSubcategory(sub.id)} className="p-1 text-primary hover:bg-primary/ rounded">
                         <Check className="w-3.5 h-3.5" />
                       </button>
                       <button onClick={() => setEditingSubcategory(null)} className="p-1 text-muted-foreground hover:bg-muted rounded">

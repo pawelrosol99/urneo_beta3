@@ -233,7 +233,7 @@ export default function SuperadminAdvertisementsPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {c.is_active && inWindow ? (
-                      <Badge className="bg-green-500/15 text-green-700 dark:text-green-400 border-0">Aktywna</Badge>
+                      <Badge className="bg-primary/ text-primary dark:text-primary border-0">Aktywna</Badge>
                     ) : c.is_active ? (
                       <Badge variant="secondary">Włączona (poza oknem)</Badge>
                     ) : (

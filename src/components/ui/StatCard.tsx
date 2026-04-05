@@ -47,7 +47,7 @@ export function StatCard({ label, value, icon, iconColor, change, sub, className
         {change && (
           <div className={[
             'flex items-center gap-1 mt-1.5 text-xs font-medium',
-            isPositive ? 'text-green-600 dark:text-green-400' : '',
+            isPositive ? 'text-primary dark:text-primary' : '',
             isNegative ? 'text-destructive' : '',
             !isPositive && !isNegative ? 'text-muted-foreground' : '',
           ].join(' ')}>

@@ -171,7 +171,7 @@ function TagManager({ branchId, companyId, tags, onReload }: { branchId: string;
                   ))}
                 </div>
                 <div className="flex gap-1">
-                  <button onClick={saveEdit} disabled={saving} className="flex-1 py-1 rounded-lg bg-green-500/10 text-green-600 text-xs hover:bg-green-500/20">
+                  <button onClick={saveEdit} disabled={saving} className="flex-1 py-1 rounded-lg bg-primary/ text-primary text-xs hover:bg-primary/">
                     {saving ? <Loader2 className="w-3 h-3 animate-spin mx-auto" /> : 'Zapisz'}
                   </button>
                   <button onClick={() => setEditId(null)} className="flex-1 py-1 rounded-lg text-muted-foreground text-xs hover:bg-muted">

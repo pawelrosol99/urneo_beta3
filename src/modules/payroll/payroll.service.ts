@@ -1,4 +1,4 @@
-export function getBillingCycleDates(year: number, month: number, startDay: number) {
+﻿export function getBillingCycleDates(year: number, month: number, startDay: number) {
   // month is 1-12
   // We want the start date to be: year, month-1 (0-indexed), startDay.
   // We want the end date to be exactly before startDay of the NEXT month.

@@ -1,7 +1,7 @@
-'use server';
+﻿'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 
 /**
  * Uploads a file to a Supabase storage bucket
@@ -80,7 +80,7 @@ export async function uploadVehicleImageAction(formData: FormData) {
 }
 
 /**
- * Uploads an image for a notice (tablica ogłoszeń). Uses bucket "notices" or falls back to "avatars" with notices/ prefix.
+ * Uploads an image for a notice (tablica ogĹ‚oszeĹ„). Uses bucket "notices" or falls back to "avatars" with notices/ prefix.
  */
 export async function uploadNoticeImageAction(formData: FormData): Promise<string> {
   const authUser = await requireAuth();

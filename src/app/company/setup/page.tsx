@@ -5,21 +5,24 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Building2, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
-import { useAuth } from '@/contexts/AuthContext';
 import { createCompanyAction } from '@/modules/companies/companies.actions';
 
 function CompanySetupContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { refresh } = useAuth();
-  const [form, setForm] = useState({ nip: '', name: '', street: '', city: '', email: '', phone: '' });
+  const [form, setForm] = useState({ nip: '', name: '', street: '', city: '', email: '', phone: '', referralCode: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const subscription = useMemo(() => {
     const s = searchParams.get('subscription');
-    if (s === 'KREMATORIUM') return 'KREMATORIUM';
-    return 'FIRMA';
+    if (s === 'KREMATORIUM') return 'KREMATORIUM' as any;
+    if (s === 'FIRMA_KREMATORIUM') return 'FIRMA_KREMATORIUM' as any;
+    if (s === 'SKLEP') {
+      if (typeof window !== 'undefined') window.location.href = '/shop/setup';
+      return 'SKLEP' as any;
+    }
+    return 'FIRMA' as any;
   }, [searchParams]);
 
   function set(key: string) {
@@ -32,8 +35,8 @@ function CompanySetupContent() {
     setLoading(true);
     try {
       await createCompanyAction({ ...form, subscription });
-      await refresh();
-      router.push('/company/panel');
+      // CompanyPanelPage czyta role z DB — zwykly hard redirect wystarczy
+      window.location.href = '/company/panel';
     } catch (err) {
       const error = err as Error;
       setError(error.message || 'Błąd połączenia z serwerem');
@@ -65,7 +68,12 @@ function CompanySetupContent() {
           <Input label="Miasto" placeholder="Warszawa" value={form.city} onChange={set('city')} required />
           <Input label="E-mail firmowy" type="email" placeholder="kontakt@firma.pl" value={form.email} onChange={set('email')} required />
           <Input label="Nr telefonu firmowego" type="tel" placeholder="+48 22 123 456" value={form.phone} onChange={set('phone')} required />
-          <div className="flex gap-3 pt-2">
+          <div className="relative pt-2">
+            <div className="absolute inset-x-0 top-0 h-px bg-border my-2" />
+            <Input label="Kod polecający (Opcjonalnie)" placeholder="np. A1B2C3D4" value={form.referralCode} onChange={set('referralCode')} />
+            <p className="text-xs text-muted-foreground mt-1">Gdy wpiszesz kod firmy polecającej, obydwie strony zyskają dodatkowy miesiąc darmowej subskrypcji.</p>
+          </div>
+          <div className="flex gap-3 pt-4">
             <Button type="submit" loading={loading} size="lg" fullWidth>Utwórz firmę</Button>
             <Button type="button" variant="ghost" size="lg" onClick={() => router.back()}>Anuluj</Button>
           </div>
@@ -77,13 +85,15 @@ function CompanySetupContent() {
 
 export default function CompanySetupPage() {
   return (
-    <Suspense fallback={
-      <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
-        <Loader2 className="w-8 h-8 text-primary animate-spin" />
-        <p className="text-sm text-muted-foreground animate-pulse">Ładowanie formularza...</p>
-      </div>
-    }>
-      <CompanySetupContent />
-    </Suspense>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+      <Suspense fallback={
+        <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
+          <Loader2 className="w-8 h-8 text-primary animate-spin" />
+          <p className="text-sm text-muted-foreground animate-pulse">Ładowanie formularza...</p>
+        </div>
+      }>
+        <CompanySetupContent />
+      </Suspense>
+    </div>
   );
 }

@@ -1240,7 +1240,7 @@ export function AddFuneralModal({ branchId, companyId, funeralId, funeralNumber,
 
                 {/* Sekcja: Kremacja */}
                 {funeralType === 'CREMATION' && (
-                  <div className={`rounded-2xl border p-4 flex flex-col gap-4 ${!cremationConfirmed ? 'bg-red-50/20 dark:bg-red-950/10 border-red-200/60 dark:border-red-900/40' : 'bg-card border-border'}`}>
+                  <div className={`rounded-2xl border p-4 flex flex-col gap-4 ${!cremationConfirmed ? 'bg-destructive/5 dark:bg-destructive/5 border-destructive dark:border-red-900/40' : 'bg-card border-border'}`}>
                     <p className={`${sectionTitle} flex items-center gap-2`}>
                       <Flame className="w-3.5 h-3.5 text-primary" /> Kremacja
                     </p>
@@ -1294,7 +1294,7 @@ export function AddFuneralModal({ branchId, companyId, funeralId, funeralNumber,
                             <button
                               type="button"
                               onClick={() => setCremationFamilyPresent(true)}
-                              className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${cremationFamilyPresent === true ? 'border-red-500/20 bg-red-500/10 text-red-500' : 'border-transparent bg-muted/20 text-muted-foreground hover:bg-muted/50'}`}
+                              className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${cremationFamilyPresent === true ? 'border-destructive bg-destructive/ text-destructive' : 'border-transparent bg-muted/20 text-muted-foreground hover:bg-muted/50'}`}
                             >
                               <UserCircle className="w-3.5 h-3.5 opacity-70" />
                               Tak
@@ -1302,7 +1302,7 @@ export function AddFuneralModal({ branchId, companyId, funeralId, funeralNumber,
                             <button
                               type="button"
                               onClick={() => setCremationFamilyPresent(false)}
-                              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${cremationFamilyPresent === false ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-500' : 'border-transparent bg-muted/20 text-muted-foreground hover:bg-muted/50'}`}
+                              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${cremationFamilyPresent === false ? 'border-primary bg-primary/ text-primary' : 'border-transparent bg-muted/20 text-muted-foreground hover:bg-muted/50'}`}
                             >
                               Nie
                             </button>
@@ -1313,7 +1313,7 @@ export function AddFuneralModal({ branchId, companyId, funeralId, funeralNumber,
                           role="switch"
                           aria-checked={cremationConfirmed}
                           onClick={() => setCremationConfirmed((v) => !v)}
-                          className={`flex items-center gap-2 rounded-xl border px-4 py-2 transition-all h-[34px] ${cremationConfirmed ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'border-border bg-muted/20 text-muted-foreground hover:border-emerald-500/30'}`}
+                          className={`flex items-center gap-2 rounded-xl border px-4 py-2 transition-all h-[34px] ${cremationConfirmed ? 'border-primary bg-primary/ text-primary dark:text-primary' : 'border-border bg-muted/20 text-muted-foreground hover:border-primary'}`}
                         >
                           <CheckCircle2 className="w-4 h-4 shrink-0" />
                           <span className="text-xs font-bold uppercase tracking-wider">Kremacja potwierdzona</span>
@@ -1928,7 +1928,7 @@ export function AddFuneralModal({ branchId, companyId, funeralId, funeralNumber,
                                 <button
                                   type="button"
                                   onClick={() => removeProductFromLink(link.id)}
-                                  className="text-xs text-red-600 dark:text-red-400 hover:underline"
+                                  className="text-xs text-destructive dark:text-destructive hover:underline"
                                 >
                                   Odłącz
                                 </button>
@@ -1966,14 +1966,14 @@ export function AddFuneralModal({ branchId, companyId, funeralId, funeralNumber,
                           {zusStatus !== 'BRAK' && (
                             <div className="flex justify-between w-full items-baseline gap-6">
                               <span className="text-sm font-medium text-muted-foreground">Zasiłek ZUS ({zusStatus})</span>
-                              <span className="text-base font-semibold text-green-600 dark:text-green-400 tabular-nums">
+                              <span className="text-base font-semibold text-primary dark:text-primary tabular-nums">
                                 -{zusAllowance.toFixed(2)} zł
                               </span>
                             </div>
                           )}
                           <div className="flex justify-between w-full items-baseline gap-6 pt-2 mt-1 border-t border-border/50">
                             <span className="text-sm font-medium text-foreground">Do zapłaty</span>
-                            <span className={`text-xl font-bold tabular-nums ${finalBalance > 0 ? 'text-primary' : 'text-green-600 dark:text-green-400'}`}>
+                            <span className={`text-xl font-bold tabular-nums ${finalBalance > 0 ? 'text-primary' : 'text-primary dark:text-primary'}`}>
                               {finalBalance > 0 ? finalBalance.toFixed(2) : `0.00`} zł
                               {finalBalance < 0 && <span className="text-xs font-normal ml-1">(nadpłata {Math.abs(finalBalance).toFixed(2)} zł)</span>}
                             </span>
@@ -2120,8 +2120,8 @@ export function AddFuneralModal({ branchId, companyId, funeralId, funeralNumber,
           })()}
 
           {/* Uwagi — nad historią edycji, w obu zakładkach. Jedna linia; Enter / Shift+Enter dodaje nowy wiersz. */}
-          <div className={`rounded-2xl border overflow-hidden transition-all ${notes.trim() ? 'bg-card border-border opacity-100' : 'bg-red-50/30 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 opacity-70'}`}>
-            <label className={`block px-4 pt-2 pb-0.5 text-xs font-semibold uppercase tracking-wide ${notes.trim() ? 'text-foreground/70' : 'text-red-600 dark:text-red-400'}`}>
+          <div className={`rounded-2xl border overflow-hidden transition-all ${notes.trim() ? 'bg-card border-border opacity-100' : 'bg-destructive/5 dark:bg-destructive/5 border-destructive dark:border-red-900/50 opacity-70'}`}>
+            <label className={`block px-4 pt-2 pb-0.5 text-xs font-semibold uppercase tracking-wide ${notes.trim() ? 'text-foreground/70' : 'text-destructive dark:text-destructive'}`}>
               Uwagi do pogrzebu
             </label>
             <textarea

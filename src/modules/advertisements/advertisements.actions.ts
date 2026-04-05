@@ -1,13 +1,13 @@
-'use server';
+﻿'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { supabaseAdmin } from '@/lib/supabase';
 
 async function requireSuperAdmin() {
   const authUser = await requireAuth();
   if (authUser.global_role !== 'SUPERADMIN') {
-    throw new Error('Brak uprawnień. Funkcja dostępna tylko dla SUPERADMIN.');
+    throw new Error('Brak uprawnieĹ„. Funkcja dostÄ™pna tylko dla SUPERADMIN.');
   }
 }
 
@@ -52,8 +52,8 @@ function one<T>(v: T | T[] | null | undefined): T | null {
 }
 
 /**
- * Produkty z aktywnych kampanii — karuzela w panelu oddziału (zakładka Sklepy).
- * @param shopIds — jeśli podane i niepuste, tylko kampanie przypisane do tych sklepów (np. sklepy oddziału).
+ * Produkty z aktywnych kampanii â€” karuzela w panelu oddziaĹ‚u (zakĹ‚adka Sklepy).
+ * @param shopIds â€” jeĹ›li podane i niepuste, tylko kampanie przypisane do tych sklepĂłw (np. sklepy oddziaĹ‚u).
  */
 export async function getActiveAdvertisementCarouselAction(shopIds?: string[]): Promise<AdCarouselItem[]> {
   await requireAuth();
@@ -179,10 +179,10 @@ export async function createAdvertisementCampaignAdminAction(payload: {
   await requireSuperAdmin();
 
   if (!payload.shopId) throw new Error('Wybierz sklep');
-  if (!payload.name?.trim()) throw new Error('Podaj nazwę kampanii');
-  if (!payload.startsAt || !payload.endsAt) throw new Error('Uzupełnij daty kampanii');
+  if (!payload.name?.trim()) throw new Error('Podaj nazwÄ™ kampanii');
+  if (!payload.startsAt || !payload.endsAt) throw new Error('UzupeĹ‚nij daty kampanii');
   if (new Date(payload.startsAt) >= new Date(payload.endsAt)) {
-    throw new Error('Data zakończenia musi być późniejsza niż start');
+    throw new Error('Data zakoĹ„czenia musi byÄ‡ pĂłĹşniejsza niĹĽ start');
   }
   if (!payload.items?.length) throw new Error('Dodaj co najmniej jeden produkt');
 
@@ -201,10 +201,10 @@ export async function createAdvertisementCampaignAdminAction(payload: {
 
   if (vpErr) throw new Error(vpErr.message);
   if ((validProducts?.length ?? 0) !== productIds.length) {
-    throw new Error('Wszystkie produkty muszą należeć do magazynu wybranego sklepu');
+    throw new Error('Wszystkie produkty muszÄ… naleĹĽeÄ‡ do magazynu wybranego sklepu');
   }
 
-  // ad_number jest unikalny globalnie w tabeli (nie per sklep) — kolejny numer = max + 1.
+  // ad_number jest unikalny globalnie w tabeli (nie per sklep) â€” kolejny numer = max + 1.
   const { data: maxRow } = await supabaseAdmin
     .from('shop_advertisements')
     .select('ad_number')
@@ -246,9 +246,9 @@ export async function createAdvertisementCampaignAdminAction(payload: {
   }
 
   if (adErr) throw new Error(adErr.message);
-  if (!ad) throw new Error('Nie udało się utworzyć kampanii');
+  if (!ad) throw new Error('Nie udaĹ‚o siÄ™ utworzyÄ‡ kampanii');
 
-  // frequency: kolejność w karuzeli — w bazie CHECK zwykle wymaga >= 1 (nie 0)
+  // frequency: kolejnoĹ›Ä‡ w karuzeli â€” w bazie CHECK zwykle wymaga >= 1 (nie 0)
   const rows = uniqueItems.map((item, index) => ({
     advertisement_id: ad.id,
     product_id: item.productId,

@@ -1,6 +1,6 @@
 'use server';
 
-import { supabase, supabaseAdmin } from '@/lib/supabase';
+import { supabaseAdmin, supabaseAdmin as supabase } from '@/lib/supabase';
 import { requireAuth } from '@/modules/auth/auth.service';
 
 export async function addSalaryAdvanceAction(data: {
@@ -20,11 +20,37 @@ export async function addSalaryAdvanceAction(data: {
   const isShopAdmin = data.shopId && authUser.shopRoles.some((r: any) => r.role === 'ADMIN' && r.shop_id === data.shopId);
 
   if (!isSuper && !isCompanyAdmin && !isBranchAdmin && !isShopAdmin) {
-    throw new Error('Brak uprawnień do dodawania zaliczek');
+    throw new Error('Brak uprawnieĹ„ do dodawania zaliczek');
   }
 
   if (data.amount <= 0) {
-    throw new Error('Kwota zaliczki musi być większa od zera');
+    throw new Error('Kwota zaliczki musi byÄ‡ wiÄ™ksza od zera');
+  }
+
+  // SECURITY FIX: Tenant Isolation verification
+  if (!isSuper) {
+    const adminCompanyIds = Array.from(new Set([
+      ...authUser.companyRoles.map((r: any) => r.company_id),
+      ...(authUser.shopRoles || []).map((r: any) => r.company_id)
+    ]));
+
+    if (adminCompanyIds.length > 0) {
+      const [{ data: targetCompanyRoles }, { data: targetShopRoles }] = await Promise.all([
+        supabaseAdmin.from('user_company_roles').select('company_id').eq('user_id', data.userId),
+        supabaseAdmin.from('user_shop_roles').select('company_id').eq('user_id', data.userId)
+      ]);
+
+      const targetCompanies = new Set([
+        ...(targetCompanyRoles || []).map((r: any) => r.company_id),
+        ...(targetShopRoles || []).map((r: any) => r.company_id)
+      ]);
+
+      const hasSharedCompany = Array.from(targetCompanies).some(cid => adminCompanyIds.includes(cid));
+      
+      if (!hasSharedCompany) {
+        throw new Error('Tenant isolation error: Brak dostępu do przypisania zaliczki temu pracownikowi.');
+      }
+    }
   }
 
   const { error } = await supabase.from('salary_advances').insert({
@@ -54,7 +80,7 @@ export async function deleteSalaryAdvanceAction(id: string) {
   const isShopAdmin = advance.shop_id && authUser.shopRoles.some((r: any) => r.role === 'ADMIN' && r.shop_id === advance.shop_id);
 
   if (!isSuper && !isCompanyAdmin && !isBranchAdmin && !isShopAdmin) {
-    throw new Error('Brak uprawnień');
+    throw new Error('Brak uprawnieĹ„');
   }
 
   const { error } = await supabase.from('salary_advances').delete().eq('id', id);
@@ -110,7 +136,7 @@ export async function getPayrollSummaryAction(params: {
 
   if (!isSuper && !isCompanyAdmin && !isBranchAdmin && !isShopAdmin) {
     if (!isEmployeeInBranch && !isEmployeeInShop) {
-      throw new Error('Brak uprawnień do przeglądania finansów');
+      throw new Error('Brak uprawnieĹ„ do przeglÄ…dania finansĂłw');
     }
   }
 
@@ -163,14 +189,14 @@ export async function getPayrollSummaryAction(params: {
   // 2. Fetch Work Sessions
   let sessionsQuery = supabaseAdmin
     .from('work_sessions')
-    .select('user_id, duration_minutes, started_at, ended_at, hourly_rate_multiplier')
+    .select('user_id, started_at, ended_at, hourly_rate_multiplier')
     .gte('started_at', startDateIso)
     .lte('started_at', endDateIso);
   if (params.branchId) sessionsQuery = sessionsQuery.eq('branch_id', params.branchId);
   if (params.shopId) sessionsQuery = sessionsQuery.eq('shop_id', params.shopId);
   const { data: sessions = [] } = await sessionsQuery;
 
-  // 3. Dodatki — kwota jest w pay_supplements (user_pay_supplements nie ma kolumny amount)
+  // 3. Dodatki â€” kwota jest w pay_supplements (user_pay_supplements nie ma kolumny amount)
   let supplementsQuery = supabaseAdmin
     .from('user_pay_supplements')
     .select('user_id, created_at, branch_id, pay_supplements(name, amount)')
@@ -210,22 +236,42 @@ export async function getPayrollSummaryAction(params: {
   }
 
   // Aggregate
-  const userIds = new Set(usersData.map((u) => u.user_id));
-  const supplements = rawSupplements?.filter((s) => userIds.has(s.user_id)) || [];
+  const userIds = new Set(usersData.map((u: any) => u.user_id));
+  const supplements = rawSupplements?.filter((s: any) => userIds.has(s.user_id)) || [];
 
-  const summary = usersData.map((row) => {
+  // O(N) grouping for O(1) access
+  const sessionsByUserId = new Map<string, any[]>();
+  for (const s of sessions || []) {
+    const arr = sessionsByUserId.get(s.user_id) || [];
+    arr.push(s);
+    sessionsByUserId.set(s.user_id, arr);
+  }
+
+  const supplementsByUserId = new Map<string, any[]>();
+  for (const s of supplements) {
+    const arr = supplementsByUserId.get(s.user_id) || [];
+    arr.push(s);
+    supplementsByUserId.set(s.user_id, arr);
+  }
+
+  const advancesByUserId = new Map<string, any[]>();
+  for (const a of advances || []) {
+    const arr = advancesByUserId.get(a.user_id) || [];
+    arr.push(a);
+    advancesByUserId.set(a.user_id, arr);
+  }
+
+  const summary = usersData.map((row: any) => {
     const uid = row.user_id;
     const hourlyRate = row.hourly_rate || 0;
 
-    const userSessions = sessions?.filter((s) => s.user_id === uid) || [];
+    const userSessions = sessionsByUserId.get(uid) || [];
     let totalHours = 0;
     let basePay = 0;
 
-    userSessions.forEach((s) => {
+    userSessions.forEach((s: any) => {
       let durHours = 0;
-      if (typeof s.duration_minutes === 'number' && s.duration_minutes > 0) {
-        durHours = +(s.duration_minutes / 60).toFixed(2);
-      } else if (s.started_at && s.ended_at) {
+      if (s.started_at && s.ended_at) {
         const start = new Date(s.started_at).getTime();
         const end = new Date(s.ended_at).getTime();
         if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
@@ -243,11 +289,11 @@ export async function getPayrollSummaryAction(params: {
 
     const totalMinutes = Math.round(totalHours * 60);
 
-    const userSupplements = supplements.filter((s) => s.user_id === uid);
-    const totalSupplements = userSupplements.reduce((sum, s) => sum + supplementAmount(s as Record<string, unknown>), 0);
+    const userSupplements = supplementsByUserId.get(uid) || [];
+    const totalSupplements = userSupplements.reduce((sum: number, s: any) => sum + supplementAmount(s as Record<string, unknown>), 0);
 
-    const userAdvances = advances?.filter((a) => a.user_id === uid) || [];
-    const totalAdvances = userAdvances.reduce((sum, a) => sum + Number(a.amount || 0), 0);
+    const userAdvances = advancesByUserId.get(uid) || [];
+    const totalAdvances = userAdvances.reduce((sum: number, a: any) => sum + Number(a.amount || 0), 0);
 
     const netPayout = basePay + totalSupplements - totalAdvances;
 
@@ -261,7 +307,7 @@ export async function getPayrollSummaryAction(params: {
       totalAdvances,
       netPayout,
       sessionCount: userSessions.length,
-      supplementLines: userSupplements.map((s) => ({
+      supplementLines: userSupplements.map((s: any) => ({
         name: supplementName(s as Record<string, unknown>),
         amount: supplementAmount(s as Record<string, unknown>),
         created_at: String((s as { created_at?: string }).created_at ?? ''),
@@ -276,8 +322,152 @@ export async function getPayrollSummaryAction(params: {
   const onlySelf =
     !isSuper && !isCompanyAdmin && !isBranchAdmin && !isShopAdmin && (isEmployeeInBranch || isEmployeeInShop);
   if (onlySelf) {
-    return summary.filter((r) => r.user.id === authUser.id);
+    return summary.filter((r: any) => r.user.id === authUser.id);
   }
 
   return summary;
 }
+
+/**
+ * Panel Pracownika: pobiera szczegółowe sesje pracy zalogowanego pracownika z bieżącego okresu
+ * rozliczeniowego wraz z wyliczonym wynagrodzeniem per sesja.
+ */
+export async function getMyWorkSessionsForPeriodAction(params: {
+  branchId?: string | null;
+  shopId?: string | null;
+  year: number;
+  month: number;
+}) {
+  const authUser = await requireAuth();
+
+  // Resolve billing cycle dates
+  let billingStartDay = 1;
+  let entityOwnerId: string | undefined;
+
+  if (params.branchId) {
+    const { data: b } = await supabase.from('branches').select('billing_cycle_start_day').eq('id', params.branchId).single();
+    if (b) billingStartDay = b.billing_cycle_start_day || 1;
+    entityOwnerId = params.branchId;
+  } else if (params.shopId) {
+    const { data: s } = await supabase.from('shops').select('billing_cycle_start_day').eq('id', params.shopId).single();
+    if (s) billingStartDay = s.billing_cycle_start_day || 1;
+    entityOwnerId = params.shopId;
+  }
+
+  const { getBillingCycleDates } = await import('./payroll.service');
+  const { startDateIso, endDateIso } = getBillingCycleDates(params.year, params.month, billingStartDay);
+
+  // Fetch user hourly rate
+  let hourlyRate = 0;
+  if (params.branchId) {
+    const { data: role } = await supabase
+      .from('user_company_roles')
+      .select('hourly_rate')
+      .eq('user_id', authUser.id)
+      .eq('branch_id', params.branchId)
+      .maybeSingle();
+    hourlyRate = Number(role?.hourly_rate ?? 0);
+  } else if (params.shopId) {
+    const { data: role } = await supabase
+      .from('user_shop_roles')
+      .select('hourly_rate')
+      .eq('user_id', authUser.id)
+      .eq('shop_id', params.shopId)
+      .maybeSingle();
+    hourlyRate = Number(role?.hourly_rate ?? 0);
+  }
+
+  // Fetch work sessions for current user in period
+  let sessionsQuery = supabaseAdmin
+    .from('work_sessions')
+    .select('id, started_at, ended_at, hourly_rate_multiplier, premium_percent, expected_start_time, expected_end_time, shift_scheme_id, shift_scheme_week_index, absence_type, absence_leave_request_id')
+    .eq('user_id', authUser.id)
+    .gte('started_at', startDateIso)
+    .lte('started_at', endDateIso)
+    .order('started_at', { ascending: false });
+
+  if (params.branchId) sessionsQuery = sessionsQuery.eq('branch_id', params.branchId);
+
+  const { data: sessions = [], error: se } = await sessionsQuery;
+  if (se) throw new Error(se.message);
+
+  // Calculate per-session pay (duration from timestamps only - no duration_minutes column)
+  const sessionsWithPay = (sessions ?? []).map((s: any) => {
+    let durationMinutes = 0;
+    if (s.started_at && s.ended_at) {
+      const ms = new Date(s.ended_at).getTime() - new Date(s.started_at).getTime();
+      durationMinutes = Math.max(0, Math.round(ms / 60000));
+    }
+    const durationHours = +(durationMinutes / 60).toFixed(2);
+    const multiplier = Number(s.hourly_rate_multiplier ?? 1) || 1;
+    const earnedGross = +(durationHours * hourlyRate * multiplier).toFixed(2);
+    const isPremium = multiplier > 1;
+
+    return {
+      id: s.id,
+      started_at: s.started_at,
+      ended_at: s.ended_at,
+      durationMinutes,
+      durationHours,
+      multiplier,
+      isPremium,
+      earnedGross,
+      expected_start_time: s.expected_start_time,
+      expected_end_time: s.expected_end_time,
+      absence_type: s.absence_type,
+      isActive: !s.ended_at,
+    };
+  });
+
+
+  // Fetch advances in period
+  let advQuery = supabaseAdmin
+    .from('salary_advances')
+    .select('id, amount, given_at, notes')
+    .eq('user_id', authUser.id)
+    .gte('given_at', startDateIso)
+    .lte('given_at', endDateIso)
+    .order('given_at', { ascending: false });
+  if (params.branchId) advQuery = advQuery.eq('branch_id', params.branchId);
+  if (params.shopId) advQuery = advQuery.eq('shop_id', params.shopId);
+  const { data: advances = [] } = await advQuery;
+
+  // Fetch supplements in period
+  let suppQuery = supabaseAdmin
+    .from('user_pay_supplements')
+    .select('id, created_at, pay_supplements(name, amount)')
+    .eq('user_id', authUser.id)
+    .gte('created_at', startDateIso)
+    .lte('created_at', endDateIso);
+  if (params.branchId) suppQuery = suppQuery.eq('branch_id', params.branchId);
+  const { data: supplements = [] } = await suppQuery;
+
+  type SessionWithPay = (typeof sessionsWithPay)[number];
+  const totalMinutes = sessionsWithPay.filter((s: SessionWithPay) => !s.isActive).reduce((sum: number, s: SessionWithPay) => sum + s.durationMinutes, 0);
+  const totalHours = +(totalMinutes / 60).toFixed(2);
+  const basePay = +sessionsWithPay.filter((s: SessionWithPay) => !s.isActive).reduce((sum: number, s: SessionWithPay) => sum + s.earnedGross, 0).toFixed(2);
+  const totalAdvances = (advances ?? []).reduce((sum: number, a: any) => sum + Number(a.amount || 0), 0);
+  const totalSupplements = (supplements ?? []).reduce((sum: number, s: any) => {
+    const ps = s.pay_supplements;
+    const amt = Array.isArray(ps) ? Number(ps[0]?.amount ?? 0) : Number(ps?.amount ?? 0);
+    return sum + amt;
+  }, 0);
+
+  const netPayout = +(basePay + totalSupplements - totalAdvances).toFixed(2);
+
+  return {
+    hourlyRate,
+    sessions: sessionsWithPay,
+    advances: advances ?? [],
+    supplements: (supplements ?? []).map((s: any) => ({
+      id: s.id,
+      created_at: s.created_at,
+      name: Array.isArray(s.pay_supplements) ? s.pay_supplements[0]?.name : s.pay_supplements?.name ?? 'Dodatek',
+      amount: Array.isArray(s.pay_supplements) ? Number(s.pay_supplements[0]?.amount ?? 0) : Number(s.pay_supplements?.amount ?? 0),
+    })),
+    summary: { totalMinutes, totalHours, basePay, totalAdvances, totalSupplements, netPayout, sessionCount: sessionsWithPay.filter((s: SessionWithPay) => !s.isActive).length },
+
+    period: { startDateIso, endDateIso, billingStartDay },
+  };
+}
+

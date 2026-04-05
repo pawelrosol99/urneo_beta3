@@ -1,10 +1,48 @@
 export type GlobalRole = 'USER' | 'SUPERADMIN';
 export type SubscriptionType = 'FIRMA' | 'SKLEP' | 'KREMATORIUM';
+export type BranchType = 'FIRMA' | 'KREMATORIUM' | 'FIRMA_KREMATORIUM';
+export type SubscriptionStatus = 'DEMO' | 'ACTIVE' | 'EXPIRED' | 'PAST_DUE';
 export type CompanyRole = 'ADMIN' | 'WORKER';
 export type ShopRole = 'ADMIN' | 'WORKER';
 export type InventoryOwnerType = 'BRANCH' | 'SHOP';
 export type CartStatus = 'ACTIVE' | 'CHECKED_OUT' | 'ABANDONED';
 export type OrderStatus = 'WAITING' | 'IN_PREPARATION' | 'SENT' | 'RECEIVED' | 'CANCELLED';
+
+export type AccessLevel = 'NO_ACCESS' | 'VIEWER' | 'EDITOR' | 'FULL';
+
+export interface UserPermissions {
+  settings_branch?: AccessLevel;
+  settings_warehouse?: AccessLevel;
+  settings_supplements?: AccessLevel;
+  settings_fleet?: AccessLevel;
+  settings_checklist?: AccessLevel;
+  settings_other?: AccessLevel;
+  settings_shifts?: AccessLevel;
+
+  partners?: AccessLevel;
+  documents?: AccessLevel;
+  warehouse?: AccessLevel;
+  shops?: AccessLevel;
+  orders?: AccessLevel;
+  employees?: AccessLevel;
+  funerals?: AccessLevel;
+  cremations?: AccessLevel;
+  payroll?: AccessLevel;
+  settings?: AccessLevel;
+}
+
+export interface CompanySubscription {
+  id: string;
+  company_id: string;
+  subscription_type: SubscriptionType;
+  subscription_plan_id?: string | null;
+  status: SubscriptionStatus;
+  purchased_at: string;
+  starts_at: string;
+  expires_at?: string | null;
+  demo_days: number;
+  created_at: string;
+}
 
 export interface User {
   id: string;
@@ -23,7 +61,8 @@ export interface User {
   /** Firma utworzona przez użytkownika (gdy jest twórcą) */
   company_id?: string | null;
   /** Pierwszy oddział utworzony automatycznie przy tworzeniu firmy */
-  branch_id?: string | null;
+  /** Pielęgnacja preferencji notyfikacji */
+  notification_preferences?: { orders: boolean; system: boolean } | null;
 }
 
 export interface Company {
@@ -50,7 +89,9 @@ export interface Branch {
   email: string;
   phone: string;
   billing_cycle_start_day: number;
-  is_crematorium: boolean;
+  is_crematorium: boolean;  // @deprecated — używaj branch_type
+  branch_type: BranchType;  // FIRMA | KREMATORIUM | FIRMA_KREMATORIUM
+  document_editor_settings?: { starred_placeholders?: string[] } | null;
   created_at: string;
   updated_at: string;
 }
@@ -80,6 +121,7 @@ export interface UserCompanyRole {
   hourly_rate?: number | null;
   vacation_days_total?: number | null;
   vacation_days_used?: number | null;
+  permissions?: UserPermissions;
   created_at: string;
   company?: Company;
   branch?: Branch;

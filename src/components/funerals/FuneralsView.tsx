@@ -344,7 +344,7 @@ export function FuneralsView({ branchId, companyId, isAdmin }: Props) {
                   {ev.event_type === 'CREMATION' && (
                     <div className="flex flex-wrap gap-1 mt-2 border-t border-border pt-2">
                       {f.cremation_confirmed ? (
-                        <span className="text-[9px] text-emerald-500 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded">Potwierdzona</span>
+                        <span className="text-[9px] text-primary font-bold bg-primary/ px-1.5 py-0.5 rounded">Potwierdzona</span>
                       ) : (
                         <span className="text-[9px] text-amber-500 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded">Niepotwierdzona</span>
                       )}

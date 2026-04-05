@@ -665,7 +665,7 @@ export function AddProductForm({ onAdded, onCancel, shopId, branchId, companyId,
                     return (
                       <div
                         key={row.localId}
-                        className={`border rounded-2xl p-4 transition-all ${row.saved ? 'border-green-400/40 bg-green-50/10' : row.error ? 'border-destructive/40 bg-destructive/5' : 'border-border bg-muted/10 hover:bg-muted/20'}`}
+                        className={`border rounded-2xl p-4 transition-all ${row.saved ? 'border-primary bg-primary/5' : row.error ? 'border-destructive/40 bg-destructive/5' : 'border-border bg-muted/10 hover:bg-muted/20'}`}
                       >
                         <div className="flex gap-4 items-start">
                           {/* Thumbnail */}
@@ -687,7 +687,7 @@ export function AddProductForm({ onAdded, onCancel, shopId, branchId, companyId,
                               {row.saving ? (
                                 <div className="p-2 text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /></div>
                               ) : row.saved ? (
-                                <div className="p-2 rounded-lg bg-green-500/10 text-green-600"><Check className="w-4 h-4" /></div>
+                                <div className="p-2 rounded-lg bg-primary/ text-primary"><Check className="w-4 h-4" /></div>
                               ) : (
                                 <button
                                   type="button"

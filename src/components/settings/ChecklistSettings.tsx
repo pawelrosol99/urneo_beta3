@@ -211,7 +211,7 @@ export function ChecklistSettings({ branchId, companyId, isAdmin }: Props) {
                         autoFocus
                       />
                       <Button size="sm" variant="ghost" className="shrink-0 h-8 w-8 p-0" onClick={() => handleUpdateChecklistName(cl.id)} disabled={submitting}>
-                        <Check className="w-3.5 h-3.5 text-green-600" />
+                        <Check className="w-3.5 h-3.5 text-primary" />
                       </Button>
                       <Button size="sm" variant="ghost" className="shrink-0 h-8 w-8 p-0" onClick={() => setEditingChecklistId(null)}>
                         <X className="w-3.5 h-3.5" />
@@ -250,7 +250,7 @@ export function ChecklistSettings({ branchId, companyId, isAdmin }: Props) {
                             autoFocus
                           />
                           <Button size="sm" variant="ghost" className="h-6 w-6 p-0 shrink-0" onClick={() => handleUpdateItem(item.id)} disabled={submitting}>
-                            <Check className="w-3 h-3 text-green-600" />
+                            <Check className="w-3 h-3 text-primary" />
                           </Button>
                           <Button size="sm" variant="ghost" className="h-6 w-6 p-0 shrink-0" onClick={() => setEditingItemId(null)}>
                             <X className="w-3 h-3" />
@@ -286,7 +286,7 @@ export function ChecklistSettings({ branchId, companyId, isAdmin }: Props) {
                           autoFocus
                         />
                         <Button size="sm" variant="ghost" className="shrink-0" onClick={() => handleAddItem(cl.id)} disabled={submitting}>
-                          <Check className="w-4 h-4 text-green-600" />
+                          <Check className="w-4 h-4 text-primary" />
                         </Button>
                         <Button size="sm" variant="ghost" className="shrink-0" onClick={() => { setAddingItemForId(null); setNewItemContent(''); }}>
                           <X className="w-4 h-4" />

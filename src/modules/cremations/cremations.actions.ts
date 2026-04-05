@@ -1,6 +1,6 @@
 'use server';
 
-import { supabase, supabaseAdmin } from '@/lib/supabase';
+import { supabaseAdmin, supabaseAdmin as supabase } from '@/lib/supabase';
 import { requireAuth } from '@/modules/auth/auth.service';
 import { revalidatePath } from 'next/cache';
 
@@ -87,8 +87,8 @@ export async function getCremationsAction(params: {
       supabase.from('shops').select('nip').in('nip', partnerNips)
     ]);
     const urneoNips = [
-      ...(compNips?.map(c => c.nip) || []),
-      ...(shopNips?.map(s => s.nip) || [])
+      ...(compNips?.map((c: any) => c.nip) || []),
+      ...(shopNips?.map((s: any) => s.nip) || [])
     ];
     
     cremations.forEach(c => {
@@ -129,7 +129,7 @@ export async function addCremationAction(data: any) {
     .eq('id', data.branch_id)
     .single();
 
-  if (!branch) throw new Error('Nie znaleziono oddziału');
+  if (!branch) throw new Error('Nie znaleziono oddziaĹ‚u');
 
   const { selected_options, ...cremationData } = data;
 
@@ -300,7 +300,7 @@ export async function deleteOptionAction(id: string) {
   return { ok: true };
 }
 
-/* ── Group Management ── */
+/* â”€â”€ Group Management â”€â”€ */
 
 export async function addGroupAction(data: { name: string; branch_id: string; is_multiple_choice?: boolean }) {
   await requireAuth();

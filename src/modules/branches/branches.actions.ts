@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAuth, requireAuthSession } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { generateBranchNumber } from '@/lib/numbers';
 import type { CompanyRole } from '@/types';
 import { revalidatePath } from 'next/cache';
@@ -10,7 +10,7 @@ export async function getMyBranchesAction() {
   const authUser = await requireAuth();
 
   const branchIds = new Set<string>();
-  const branchInfo = new Map<string, { name: string; number: string; company_id: string; is_crematorium: boolean }>();
+  const branchInfo = new Map<string, { name: string; number: string; company_id: string; is_crematorium: boolean; branch_type?: string }>();
 
   const userCompanyId = authUser.company_id;
   const companyIds = new Set<string>();
@@ -18,8 +18,8 @@ export async function getMyBranchesAction() {
   for (const r of authUser.companyRoles ?? []) {
     if (r.branch_id) {
       branchIds.add(r.branch_id);
-      const br = r.branch as { name?: string; branch_number?: string; company_id?: string; is_crematorium?: boolean } | undefined;
-      if (br?.name) branchInfo.set(r.branch_id, { name: br.name, number: br.branch_number ?? '', company_id: br.company_id ?? '', is_crematorium: br.is_crematorium ?? false });
+      const br = r.branch as { name?: string; branch_number?: string; company_id?: string; is_crematorium?: boolean; branch_type?: string } | undefined;
+      if (br?.name) branchInfo.set(r.branch_id, { name: br.name, number: br.branch_number ?? '', company_id: br.company_id ?? '', is_crematorium: br.is_crematorium ?? false, branch_type: br.branch_type });
     } else if (r.role === 'ADMIN' && r.company_id) {
       companyIds.add(r.company_id);
     }
@@ -28,18 +28,18 @@ export async function getMyBranchesAction() {
   if (companyIds.size > 0) {
     const { data: branches } = await supabase
       .from('branches')
-      .select('id, name, branch_number, company_id, is_crematorium')
+      .select('id, name, branch_number, company_id, is_crematorium, branch_type')
       .in('company_id', Array.from(companyIds))
       .order('created_at', { ascending: true });
-    branches?.forEach((b: { id: string; name: string; branch_number?: string; company_id: string; is_crematorium: boolean }) => {
+    branches?.forEach((b: { id: string; name: string; branch_number?: string; company_id: string; is_crematorium: boolean; branch_type?: string }) => {
       branchIds.add(b.id);
-      branchInfo.set(b.id, { name: b.name, number: b.branch_number ?? '', company_id: b.company_id ?? '', is_crematorium: b.is_crematorium ?? false });
+      branchInfo.set(b.id, { name: b.name, number: b.branch_number ?? '', company_id: b.company_id ?? '', is_crematorium: b.is_crematorium ?? false, branch_type: b.branch_type });
     });
   }
 
   const branches = Array.from(branchIds).map((id) => {
     const info = branchInfo.get(id);
-    return { id, name: info?.name || 'Oddział', number: info?.number || '', company_id: info?.company_id ?? '', is_crematorium: info?.is_crematorium ?? false };
+    return { id, name: info?.name || 'Oddział', number: info?.number || '', company_id: info?.company_id ?? '', is_crematorium: info?.is_crematorium ?? false, branch_type: info?.branch_type };
   });
 
   return branches;
@@ -65,14 +65,19 @@ export async function getBranchAction(id: string) {
 
   if (!branch) throw new Error('Not found');
 
-  const isCompanyAdminByRole = authUser.companyRoles.some(
-    (r: { company_id: string; branch_id: string | null; role: string }) => r.company_id === branch.company_id && r.branch_id === null && r.role === 'ADMIN'
-  );
-  const isCompanyCreator = authUser.company_id === branch.company_id;
-  const hasBranchAccess = authUser.companyRoles.some((r: { branch_id: string | null }) => r.branch_id === id);
-  const hasAccess = hasBranchAccess || isCompanyAdminByRole || isCompanyCreator || authUser.global_role === 'SUPERADMIN';
+  if (authUser.global_role !== 'SUPERADMIN') {
+    // Sprawdzamy uprawnienia z DB — JWT może być nieaktualny po rejestracji firmy
+    const { data: roleCheck } = await supabase
+      .from('user_company_roles')
+      .select('id')
+      .eq('user_id', authUser.id)
+      .eq('company_id', branch.company_id)
+      .limit(1)
+      .maybeSingle();
 
-  if (!hasAccess) throw new Error('Forbidden');
+    const isCompanyCreator = authUser.company_id === branch.company_id;
+    if (!roleCheck && !isCompanyCreator) throw new Error('Forbidden');
+  }
 
   return { branch, shops };
 }
@@ -131,6 +136,7 @@ export async function updateBranchUserRoleAction(
     hourly_rate?: number | null;
     vacation_days_total?: number;
     vacation_days_used?: number;
+    permissions?: any;
   }
 ) {
   const authUser = await requireAuth();
@@ -174,6 +180,7 @@ export async function updateBranchUserRoleAction(
   if (data.hourly_rate !== undefined) patch.hourly_rate = data.hourly_rate;
   if (data.vacation_days_total !== undefined) patch.vacation_days_total = data.vacation_days_total;
   if (data.vacation_days_used !== undefined) patch.vacation_days_used = data.vacation_days_used;
+  if (data.permissions !== undefined) patch.permissions = data.permissions;
 
   const { data: updated, error } = await supabase
     .from('user_company_roles')
@@ -268,7 +275,7 @@ export async function assignBranchUserAction(branchId: string, userId: string, r
     .eq('branch_id', branchId)
     .maybeSingle();
 
-  if (existing) throw new Error('Użytkownik ma już rolę w tym oddziale');
+  if (existing) throw new Error('UĹĽytkownik ma juĹĽ rolÄ™ w tym oddziale');
 
   const { data, error } = await supabase
     .from('user_company_roles')
@@ -348,7 +355,7 @@ export async function updateBranchDetailsAction(branchId: string, data: {
   await assertCanManageBranchSettings(authUser, branchId);
 
   const name = data.name?.trim();
-  if (!name) throw new Error('Nazwa oddziału jest wymagana');
+  if (!name) throw new Error('Nazwa oddziaĹ‚u jest wymagana');
 
   const { error } = await supabase
     .from('branches')
@@ -371,7 +378,7 @@ export async function updateBranchBillingCycleDayAction(branchId: string, day: n
   const authUser = await requireAuth();
   await assertCanManageBranchSettings(authUser, branchId);
 
-  if (day < 1 || day > 31) throw new Error('Nieprawidłowy dzień');
+  if (day < 1 || day > 31) throw new Error('NieprawidĹ‚owy dzieĹ„');
 
   const { error } = await supabase
     .from('branches')
@@ -382,3 +389,20 @@ export async function updateBranchBillingCycleDayAction(branchId: string, day: n
   revalidatePath('/', 'layout');
   return { ok: true };
 }
+
+export async function getBranchDocumentEditorSettingsAction(branchId: string) {
+  const authUser = await requireAuth();
+  await assertCanManageBranchSettings(authUser, branchId);
+  const { data, error } = await supabase.from('branches').select('document_editor_settings').eq('id', branchId).single();
+  if (error) throw new Error(error.message);
+  return data?.document_editor_settings;
+}
+
+export async function updateBranchDocumentEditorSettingsAction(branchId: string, settings: any) {
+  const authUser = await requireAuth();
+  await assertCanManageBranchSettings(authUser, branchId);
+  const { error } = await supabase.from('branches').update({ document_editor_settings: settings }).eq('id', branchId);
+  if (error) throw new Error(error.message);
+  return { ok: true };
+}
+

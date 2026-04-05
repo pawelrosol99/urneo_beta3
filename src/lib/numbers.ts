@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { supabaseAdmin as supabase } from './supabase';
 
 function randomFiveDigits(): string {
   return String(Math.floor(10000 + Math.random() * 90000));

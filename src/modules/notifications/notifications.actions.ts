@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAuth, requireAuthSession } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
 
 function isCompanyAdmin(
@@ -16,7 +16,17 @@ function isCompanyAdmin(
 export async function getCompanyInvitationsAction(companyId: string) {
   const authUser = await requireAuth();
 
-  if (!isCompanyAdmin(authUser, companyId)) throw new Error('Forbidden');
+  // Sprawdzamy uprawnienia z DB (JWT może być nieaktualny po rejestracji firmy)
+  if (authUser.global_role !== 'SUPERADMIN') {
+    const { data: roleCheck } = await supabase
+      .from('user_company_roles')
+      .select('id')
+      .eq('user_id', authUser.id)
+      .eq('company_id', companyId)
+      .limit(1)
+      .maybeSingle();
+    if (!roleCheck) throw new Error('Forbidden');
+  }
 
   const { data: invitations, error } = await supabase
     .from('company_invitations')
@@ -62,8 +72,15 @@ export async function createInvitationAction(
 ) {
   const authUser = await requireAuth();
 
-  if (!email?.trim() || !company_id) throw new Error('email i company_id są wymagane');
-  if (!isCompanyAdmin(authUser, company_id)) throw new Error('Forbidden');
+  if (!email?.trim() || !company_id) throw new Error('email i company_id sÄ… wymagane');
+  // Sprawdzamy uprawnienia z DB (JWT może być nieaktualny po rejestracji firmy)
+  if (authUser.global_role !== 'SUPERADMIN') {
+    const { data: adminCheck } = await supabase
+      .from('user_company_roles')
+      .select('id').eq('user_id', authUser.id).eq('company_id', company_id)
+      .eq('role', 'ADMIN').is('branch_id', null).limit(1).maybeSingle();
+    if (!adminCheck) throw new Error('Forbidden');
+  }
 
   const role = company_role === 'ADMIN' ? 'ADMIN' : 'WORKER';
 
@@ -73,7 +90,7 @@ export async function createInvitationAction(
     .eq('email', email.trim().toLowerCase())
     .maybeSingle();
 
-  if (!invitedUser) throw new Error('Nie znaleziono użytkownika o podanym adresie e-mail');
+  if (!invitedUser) throw new Error('Nie znaleziono uĹĽytkownika o podanym adresie e-mail');
 
   const { data: existing } = await supabase
     .from('user_company_roles')
@@ -83,7 +100,7 @@ export async function createInvitationAction(
     .is('branch_id', null)
     .maybeSingle();
 
-  if (existing) throw new Error('Użytkownik jest już w tej firmie');
+  if (existing) throw new Error('UĹĽytkownik jest juĹĽ w tej firmie');
 
   const { data: existingInvitation } = await supabase
     .from('company_invitations')
@@ -93,7 +110,7 @@ export async function createInvitationAction(
     .eq('status', 'PENDING')
     .maybeSingle();
 
-  if (existingInvitation) throw new Error('Zaproszenie do tej firmy jest już wysłane i oczekuje na odpowiedź');
+  if (existingInvitation) throw new Error('Zaproszenie do tej firmy jest juĹĽ wysĹ‚ane i oczekuje na odpowiedĹş');
 
   const insertPayload: Record<string, unknown> = {
     company_id,
@@ -136,8 +153,15 @@ export async function deleteInvitationAction(invitationId: string) {
     .single();
 
   if (fetchError || !invitation) throw new Error('Zaproszenie nie znalezione');
-  if (!isCompanyAdmin(authUser, invitation.company_id)) throw new Error('Forbidden');
-  if (invitation.status !== 'PENDING') throw new Error('Można anulować tylko zaproszenie oczekujące');
+  // Sprawdzamy uprawnienia z DB
+  if (authUser.global_role !== 'SUPERADMIN') {
+    const { data: adminCheck } = await supabase
+      .from('user_company_roles')
+      .select('id').eq('user_id', authUser.id).eq('company_id', invitation.company_id)
+      .eq('role', 'ADMIN').is('branch_id', null).limit(1).maybeSingle();
+    if (!adminCheck) throw new Error('Forbidden');
+  }
+  if (invitation.status !== 'PENDING') throw new Error('MoĹĽna anulowaÄ‡ tylko zaproszenie oczekujÄ…ce');
 
   const { error: deleteError } = await supabase
     .from('company_invitations')
@@ -152,7 +176,7 @@ export async function deleteInvitationAction(invitationId: string) {
 export async function respondToInvitationAction(invitationId: string, action: 'ACCEPT' | 'REJECT') {
   const authUser = await requireAuth();
 
-  if (action !== 'ACCEPT' && action !== 'REJECT') throw new Error('action musi być ACCEPT lub REJECT');
+  if (action !== 'ACCEPT' && action !== 'REJECT') throw new Error('action musi byÄ‡ ACCEPT lub REJECT');
 
   const { data: invitation, error: fetchError } = await supabase
     .from('company_invitations')
@@ -168,7 +192,7 @@ export async function respondToInvitationAction(invitationId: string, action: 'A
 
   if (fetchError || !invitation) throw new Error('Zaproszenie nie znalezione');
   if (invitation.invited_user_id !== authUser.id) throw new Error('Forbidden');
-  if (invitation.status !== 'PENDING') throw new Error('Zaproszenie zostało już obsłużone');
+  if (invitation.status !== 'PENDING') throw new Error('Zaproszenie zostaĹ‚o juĹĽ obsĹ‚uĹĽone');
 
   const responded_at = new Date().toISOString();
 
@@ -348,40 +372,10 @@ export async function getMyInvitationsAndNotificationsAction() {
   return { invitations, notifications: notifRes.data ?? [] };
 }
 
-const ORDERS_BELL_SELECT = `
-      id, order_number, ordered_at, status, branch_id, shop_id,
-      branch:branches!orders_branch_id_fkey(id, name),
-      shop:shops!orders_shop_id_fkey(id, name)
-    `;
-
-function mergeNotificationOrderRows(
-  branchRows: Record<string, unknown>[] | null | undefined,
-  shopRows: Record<string, unknown>[] | null | undefined
-) {
-  const branchOrders = branchRows ?? [];
-  const shopOrders = shopRows ?? [];
-  const existing = new Set(branchOrders.map((o) => o.id as string));
-  const fromShops = shopOrders.filter((o) => !existing.has(o.id as string));
-  const merged = [...branchOrders, ...fromShops];
-  merged.sort(
-    (a, b) =>
-      new Date((b.ordered_at as string) || 0).getTime() -
-      new Date((a.ordered_at as string) || 0).getTime()
-  );
-  return merged;
-}
-
-/**
- * Jeden POST HTTP zamiast dwóch równoległych Server Actions (inv+notif oraz zamówienia pod dzwonek).
- * Na serwerze nadal równoległe zapytania do Supabase (Promise.all).
- */
 export async function getNotificationsBellSnapshotAction(branchIds: string[], shopIds: string[]) {
   const authUser = await requireAuthSession();
 
-  const uniqBranches = [...new Set(branchIds.filter(Boolean))];
-  const uniqShops = [...new Set(shopIds.filter(Boolean))];
-
-  const [invRes, notifRes, branchRes, shopRes] = await Promise.all([
+  const [invRes, notifRes] = await Promise.all([
     supabase
       .from('company_invitations')
       .select(`
@@ -401,29 +395,11 @@ export async function getNotificationsBellSnapshotAction(branchIds: string[], sh
       .select('id, type, title, body, payload, read_at, created_at')
       .eq('user_id', authUser.id)
       .order('created_at', { ascending: false })
-      .limit(50),
-    uniqBranches.length > 0
-      ? supabase
-          .from('orders')
-          .select(ORDERS_BELL_SELECT)
-          .in('branch_id', uniqBranches)
-          .in('status', ['WAITING', 'SENT'])
-          .order('ordered_at', { ascending: false })
-      : Promise.resolve({ data: null as Record<string, unknown>[] | null, error: null }),
-    uniqShops.length > 0
-      ? supabase
-          .from('orders')
-          .select(ORDERS_BELL_SELECT)
-          .in('shop_id', uniqShops)
-          .in('status', ['WAITING', 'IN_PREPARATION'])
-          .order('ordered_at', { ascending: false })
-      : Promise.resolve({ data: null as Record<string, unknown>[] | null, error: null }),
+      .limit(50)
   ]);
 
   if (invRes.error) throw new Error(invRes.error.message);
   if (notifRes.error) throw new Error(notifRes.error.message);
-  if (branchRes.error) throw new Error(branchRes.error.message);
-  if (shopRes.error) throw new Error(shopRes.error.message);
 
   const invitations = (invRes.data ?? []).map((inv: { company: unknown | unknown[]; invited_by: unknown | unknown[] }) => ({
     ...inv,
@@ -431,18 +407,10 @@ export async function getNotificationsBellSnapshotAction(branchIds: string[], sh
     invited_by: Array.isArray(inv.invited_by) ? inv.invited_by[0] : inv.invited_by,
   }));
 
-  const orders =
-    uniqBranches.length === 0 && uniqShops.length === 0
-      ? []
-      : mergeNotificationOrderRows(
-          branchRes.data as Record<string, unknown>[] | null,
-          shopRes.data as Record<string, unknown>[] | null
-        );
-
   return {
     invitations,
     notifications: notifRes.data ?? [],
-    orders,
+    orders: [] // Keep for type backwards-compatibility for now, we will handle it in the NotificationsBell
   };
 }
 
@@ -460,4 +428,32 @@ export async function markNotificationReadAction(id: string) {
   if (error) throw new Error(error.message);
   revalidatePath('/', 'layout');
   return data;
+}
+
+export async function getGroupedNotificationHistoryAction() {
+  const authUser = await requireAuthSession();
+
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('id, type, title, body, payload, read_at, created_at')
+    .eq('user_id', authUser.id)
+    .order('created_at', { ascending: false })
+    .limit(300);
+
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function markAllNotificationsReadAction() {
+  const authUser = await requireAuth();
+
+  const { error } = await supabase
+    .from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('user_id', authUser.id)
+    .is('read_at', null);
+
+  if (error) throw new Error(error.message);
+  revalidatePath('/', 'layout');
+  return { ok: true };
 }

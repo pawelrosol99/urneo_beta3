@@ -1,7 +1,7 @@
 'use server';
 
 import { requireAuth } from '@/modules/auth/auth.service';
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 
 export interface DocumentCategory {
   id: string;
@@ -28,6 +28,7 @@ export interface DocumentTemplateLayer {
   italic?: boolean;
   underline?: boolean;
   src?: string;
+  placeholderKey?: string;
 }
 
 export interface DocumentTemplateContent {
@@ -60,7 +61,7 @@ function canAccessBranch(
   ) ?? false;
 }
 
-/** Lista kategorii dokumentów (globalne, drzewo). */
+/** Lista kategorii dokumentĂłw (globalne, drzewo). */
 export async function getDocumentCategoriesAction(): Promise<DocumentCategory[]> {
   await requireAuth();
   const { data, error } = await supabase
@@ -85,10 +86,10 @@ export async function getDocumentCategoriesAction(): Promise<DocumentCategory[]>
   return build(null);
 }
 
-/** Dodaj kategorię (super admin). */
+/** Dodaj kategoriÄ™ (super admin). */
 export async function addDocumentCategoryAction(data: { name: string; parent_id?: string | null }): Promise<DocumentCategory> {
   const authUser = await requireAuth();
-  if (authUser.global_role !== 'SUPERADMIN') throw new Error('Tylko Super Admin może dodawać kategorie dokumentów');
+  if (authUser.global_role !== 'SUPERADMIN') throw new Error('Tylko Super Admin moĹĽe dodawaÄ‡ kategorie dokumentĂłw');
   if (!data.name?.trim()) throw new Error('Nazwa kategorii jest wymagana');
   const { data: inserted, error } = await supabase
     .from('document_categories')
@@ -99,15 +100,15 @@ export async function addDocumentCategoryAction(data: { name: string; parent_id?
   return inserted as DocumentCategory;
 }
 
-/** Usuń kategorię (super admin). */
+/** UsuĹ„ kategoriÄ™ (super admin). */
 export async function deleteDocumentCategoryAction(id: string): Promise<void> {
   const authUser = await requireAuth();
-  if (authUser.global_role !== 'SUPERADMIN') throw new Error('Tylko Super Admin może usuwać kategorie dokumentów');
+  if (authUser.global_role !== 'SUPERADMIN') throw new Error('Tylko Super Admin moĹĽe usuwaÄ‡ kategorie dokumentĂłw');
   const { error } = await supabase.from('document_categories').delete().eq('id', id);
   if (error) throw new Error(error.message);
 }
 
-/** Szablony w danej kategorii (globalne + dla oddziału lub sklepu). */
+/** Szablony w danej kategorii (globalne + dla oddziaĹ‚u lub sklepu). */
 export async function getDocumentTemplatesAction(
   documentCategoryId: string,
   options: { branchId?: string | null; shopId?: string | null; page?: number; pageSize?: number }
@@ -138,7 +139,7 @@ export async function getDocumentTemplatesAction(
   return { data: (data ?? []) as DocumentTemplate[], total: count ?? 0, page, pageSize };
 }
 
-/** Utwórz wzór dokumentu. */
+/** UtwĂłrz wzĂłr dokumentu. */
 export async function createDocumentTemplateAction(data: {
   document_category_id: string;
   name: string;
@@ -163,7 +164,7 @@ export async function createDocumentTemplateAction(data: {
   return row as DocumentTemplate;
 }
 
-/** Aktualizuj wzór dokumentu. */
+/** Aktualizuj wzĂłr dokumentu. */
 export async function updateDocumentTemplateAction(
   id: string,
   data: { name?: string; orientation?: 'portrait' | 'landscape'; content?: DocumentTemplateContent }
@@ -178,7 +179,7 @@ export async function updateDocumentTemplateAction(
   return row as DocumentTemplate;
 }
 
-/** Usuń wzór dokumentu. */
+/** UsuĹ„ wzĂłr dokumentu. */
 export async function deleteDocumentTemplateAction(id: string): Promise<void> {
   await requireAuth();
   const { error } = await supabase.from('document_templates').delete().eq('id', id);
